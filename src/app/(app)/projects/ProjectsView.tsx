@@ -39,7 +39,7 @@ type Status = { id: string; name: string; color: string };
 export default function ProjectsView({ projects, statuses, people }: { projects: ProjectCardData[]; statuses: Status[]; people: Array<{ id: string; name: string }> }) {
   const router = useRouter();
   const toast = useToast();
-  const [view, setView] = useState<"board" | "table">("board");
+  const [view, setView] = useState<"board" | "table">("table");
   const [items, setItems] = useState(projects);
   const [dragId, setDragId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -50,14 +50,14 @@ export default function ProjectsView({ projects, statuses, people }: { projects:
   useLiveRefresh("/api/live/projects", { paused: !!dragId });
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("projects-view");
+      const saved = localStorage.getItem("projects-view-v2");
       if (saved === "table" || saved === "board") setView(saved);
     } catch {}
   }, []);
   function changeView(v: "board" | "table") {
     setView(v);
     try {
-      localStorage.setItem("projects-view", v);
+      localStorage.setItem("projects-view-v2", v);
     } catch {}
   }
 
@@ -297,14 +297,19 @@ function ProjectCard({ project, overlay }: { project: ProjectCardData; overlay?:
   );
 }
 
-type SortKey = "createdAt" | "key" | "name" | "status" | "lead" | "sprint" | "progress";
+type SortKey = "createdAt" | "key" | "name" | "status" | "lead" | "sprint" | "sprintEnd" | "progress";
+
+function dayOf(iso: string) {
+  return iso.slice(0, 10);
+}
 
 function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; statuses: Status[] }) {
   const byId = new Map(statuses.map((s) => [s.id, s]));
   const statusIndex = new Map(statuses.map((s, i) => [s.id, i]));
   // Por defecto, lo más reciente arriba.
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "createdAt", dir: "desc" });
-  const [f, setF] = useState({ key: "", name: "", status: "", lead: "", sprint: "", progress: "" });
+  const EMPTY = { key: "", name: "", status: "", lead: "", sprint: "", progress: "", createdFrom: "", createdTo: "", endFrom: "", endTo: "" };
+  const [f, setF] = useState(EMPTY);
   const [showFilters, setShowFilters] = useState(false);
   const leads = useMemo(() => [...new Set(projects.map((p) => p.lead).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b)), [projects]);
   const sprints = useMemo(() => [...new Set(projects.map((p) => p.activeSprint?.name).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b)), [projects]);
@@ -321,6 +326,14 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
       if (f.progress === "empty" && ratio(p) !== 0) return false;
       if (f.progress === "going" && !(ratio(p) > 0 && ratio(p) < 1)) return false;
       if (f.progress === "done" && !(p.total > 0 && ratio(p) === 1)) return false;
+      // Fechas en AAAA-MM-DD (día en UTC, igual que las guarda el servidor).
+      const created = dayOf(p.createdAt);
+      if (f.createdFrom && created < f.createdFrom) return false;
+      if (f.createdTo && created > f.createdTo) return false;
+      const end = p.activeSprint?.endDate ? dayOf(p.activeSprint.endDate) : "";
+      if ((f.endFrom || f.endTo) && !end) return false;
+      if (f.endFrom && end < f.endFrom) return false;
+      if (f.endTo && end > f.endTo) return false;
       return true;
     });
     const val = (p: ProjectCardData): string | number => {
@@ -331,6 +344,7 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
         case "status": return statusIndex.get(p.statusId) ?? 999;
         case "lead": return (p.lead ?? "").toLowerCase();
         case "sprint": return (p.activeSprint?.name ?? "").toLowerCase();
+        case "sprintEnd": return p.activeSprint?.endDate ?? "9999";
         case "progress": return ratio(p);
       }
     };
@@ -363,22 +377,30 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
           Filtros{active ? " •" : ""}
         </button>
         <button type="button" className="btn-ghost btn-sm" onClick={() => setSort({ key: "createdAt", dir: "desc" })}>Más recientes primero</button>
-        {active && <button type="button" className="btn-ghost btn-sm" onClick={() => setF({ key: "", name: "", status: "", lead: "", sprint: "", progress: "" })}>Limpiar filtros</button>}
+        {active && <button type="button" className="btn-ghost btn-sm" onClick={() => setF(EMPTY)}>Limpiar filtros</button>}
         <span className="ml-auto">{rows.length} de {projects.length}</span>
       </div>
       <div className="overflow-x-auto border border-line bg-card rounded-lg">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-line bg-card-2 text-xs text-ink-faint">
             <tr>
+              <Th k="createdAt" label="Creado" />
               <Th k="key" label="Clave" />
               <Th k="name" label="Proyecto" />
               <Th k="status" label="Estado" />
               <Th k="lead" label="Encargado" />
               <Th k="sprint" label="Sprint" />
+              <Th k="sprintEnd" label="Fin del sprint" />
               <Th k="progress" label="Progreso" right />
             </tr>
             {showFilters && (
               <tr className="border-t border-line">
+                <th className="px-3 py-1.5">
+                  <div className="flex flex-col gap-1">
+                    <input type="date" className="field-sm" aria-label="Creado desde" title="Creado desde" value={f.createdFrom} onChange={(e) => setF({ ...f, createdFrom: e.target.value })} />
+                    <input type="date" className="field-sm" aria-label="Creado hasta" title="Creado hasta" value={f.createdTo} onChange={(e) => setF({ ...f, createdTo: e.target.value })} />
+                  </div>
+                </th>
                 <th className="px-3 py-1.5"><input className="field-sm w-20" placeholder="Clave" aria-label="Filtrar por clave" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} /></th>
                 <th className="px-3 py-1.5"><input className="field-sm w-full min-w-[8rem]" placeholder="Nombre" aria-label="Filtrar por proyecto" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></th>
                 <th className="px-3 py-1.5">
@@ -401,6 +423,12 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
                     {sprints.map((l) => <option key={l} value={l}>{l}</option>)}
                   </select>
                 </th>
+                <th className="px-3 py-1.5">
+                  <div className="flex flex-col gap-1">
+                    <input type="date" className="field-sm" aria-label="Fin de sprint desde" title="Fin de sprint desde" value={f.endFrom} onChange={(e) => setF({ ...f, endFrom: e.target.value })} />
+                    <input type="date" className="field-sm" aria-label="Fin de sprint hasta" title="Fin de sprint hasta" value={f.endTo} onChange={(e) => setF({ ...f, endTo: e.target.value })} />
+                  </div>
+                </th>
                 <th className="px-3 py-1.5 text-right">
                   <select className="field-sm" aria-label="Filtrar por progreso" value={f.progress} onChange={(e) => setF({ ...f, progress: e.target.value })}>
                     <option value="">Todos</option>
@@ -415,15 +443,17 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
           <tbody>
             {rows.map((p) => (
               <tr key={p.id} className="border-b border-line-strong last:border-b-0 hover:bg-card-2">
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-soft">{dayOf(p.createdAt)}</td>
                 <td className="px-3 py-2 font-mono text-xs text-moss-ink">{p.key}</td>
                 <td className="px-3 py-2 font-semibold">{p.color && <span aria-hidden className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: p.color }} />}<Link href={`/projects/${p.id}/board`} className="text-ink hover:underline">{p.name}</Link>{p.labels.map((l) => <span key={l} className="lozenge ml-2 text-ink-soft">{l}</span>)}</td>
                 <td className="px-3 py-2"><span className="lozenge" style={{ color: `color-mix(in srgb, ${byId.get(p.statusId)?.color ?? "#6f6a88"} 55%, var(--ink))` }}>{byId.get(p.statusId)?.name}</span></td>
                 <td className="px-3 py-2 text-ink-soft">{p.lead ?? "—"}</td>
                 <td className="px-3 py-2 text-ink-soft">{p.activeSprint?.name ?? "—"}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-soft">{p.activeSprint?.endDate ? dayOf(p.activeSprint.endDate) : "—"}</td>
                 <td className="px-3 py-2 text-right font-mono text-xs">{p.done}/{p.total} · {pct(p.done, p.total)}%</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-faint">Ningún proyecto coincide con los filtros.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-ink-faint">Ningún proyecto coincide con los filtros.</td></tr>}
           </tbody>
         </table>
       </div>
