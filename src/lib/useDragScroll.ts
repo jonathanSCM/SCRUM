@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useCallback } from "react";
 
 // "Agarrar y arrastrar" para desplazarse en horizontal, como un mapa. Solo con
 // mouse (en pantallas táctiles queda el gesto nativo de deslizar). Los
 // elementos marcados con data-no-pan, los botones, enlaces y campos conservan su
 // comportamiento; si se arrastró de verdad, se cancela el clic final para no
 // abrir un proyecto sin querer.
-export function useDragScroll<T extends HTMLElement>(): RefObject<T | null> {
-  const ref = useRef<T | null>(null);
-
-  useEffect(() => {
-    const el = ref.current;
+//
+// Devuelve un "callback ref": los eventos se enganchan cuando el elemento aparece en
+// pantalla (por ejemplo al cambiar de Tabla a Tablero) y se sueltan cuando desaparece.
+// Con un useRef + useEffect([]) el efecto corría una sola vez al montar, cuando el
+// tablero todavía no existía, y el arrastre nunca se activaba.
+export function useDragScroll<T extends HTMLElement>() {
+  return useCallback((el: T | null) => {
     if (!el) return;
 
     let startX = 0;
@@ -68,6 +70,4 @@ export function useDragScroll<T extends HTMLElement>(): RefObject<T | null> {
       el.removeEventListener("pointercancel", onUp);
     };
   }, []);
-
-  return ref;
 }
