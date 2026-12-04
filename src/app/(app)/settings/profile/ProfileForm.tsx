@@ -9,7 +9,7 @@ import Avatar from "@/components/ui/Avatar";
 import { COUNTRIES, defaultZoneOf, findCountry, formatDay, formatTime, offsetLabel } from "@/lib/scrum/countries";
 import ProfileImages from "@/components/ProfileImages";
 
-export default function ProfileForm({ name: initialName, discordUserId: initialDiscord, telegramUsername: initialTelegram, slackUserId: initialSlack, chatColor: initialColor, userId, tagline: initialTagline, country: initialCountry, timezone: initialTz, hasAvatar, hasBanner }: { country: string; timezone: string; name: string; discordUserId: string; telegramUsername: string; slackUserId: string; chatColor: string; userId: string; tagline: string; hasAvatar: boolean; hasBanner: boolean }) {
+export default function ProfileForm({ name: initialName, discordUserId: initialDiscord, telegramUsername: initialTelegram, slackUserId: initialSlack, chatColor: initialColor, userId, tagline: initialTagline, country: initialCountry, timezone: initialTz, projectsView: initialView, hasAvatar, hasBanner }: { projectsView: "table" | "board"; country: string; timezone: string; name: string; discordUserId: string; telegramUsername: string; slackUserId: string; chatColor: string; userId: string; tagline: string; hasAvatar: boolean; hasBanner: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState(initialName);
@@ -21,6 +21,7 @@ export default function ProfileForm({ name: initialName, discordUserId: initialD
   const [saving, setSaving] = useState(false);
   const [country, setCountry] = useState(initialCountry);
   const [timezone, setTimezone] = useState(initialTz);
+  const [projectsView, setProjectsView] = useState(initialView);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 30_000);
@@ -32,7 +33,7 @@ export default function ProfileForm({ name: initialName, discordUserId: initialD
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    const res = await api("/api/users/me", "PATCH", { name, discordUserId: discord.trim(), telegramUsername: telegram.trim(), slackUserId: slack.trim(), chatColor, tagline: tagline.trim(), ...(country ? { country, timezone: timezone || defaultZoneOf(country) } : {}) });
+    const res = await api("/api/users/me", "PATCH", { name, discordUserId: discord.trim(), telegramUsername: telegram.trim(), slackUserId: slack.trim(), chatColor, tagline: tagline.trim(), projectsView, ...(country ? { country, timezone: timezone || defaultZoneOf(country) } : {}) });
     setSaving(false);
     if (!res.ok) return toast.error(res.error);
     toast.success("Perfil guardado");
@@ -71,6 +72,14 @@ export default function ProfileForm({ name: initialName, discordUserId: initialD
           ) : (
             <p className="text-xs text-ink-faint">Sirve para que las reuniones se vean en tu hora: Perú y Bolivia, por ejemplo, tienen 1 hora de diferencia.</p>
           )}
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-ink-soft" htmlFor="perfil-vista-proyectos">Vista inicial de Proyectos</label>
+          <select id="perfil-vista-proyectos" className="field" value={projectsView} onChange={(e) => setProjectsView(e.target.value === "board" ? "board" : "table")}>
+            <option value="table">Tabla</option>
+            <option value="board">Tablero</option>
+          </select>
+          <p className="mt-1 text-xs text-ink-faint">Es la vista con la que se abre la página de Proyectos. Igual podés cambiarla ahí en cualquier momento.</p>
         </div>
         <div>
           <label className="mb-1 block text-xs font-semibold text-ink-soft">Mi color en el chat</label>

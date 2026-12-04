@@ -12,7 +12,7 @@ export async function GET() {
   try {
     const me = await prisma.user.findUnique({
       where: { id: auth.user.id },
-      select: { id: true, name: true, email: true, role: true, discordUserId: true, telegramUsername: true, slackUserId: true, chatColor: true, tagline: true, country: true, timezone: true },
+      select: { id: true, name: true, email: true, role: true, discordUserId: true, telegramUsername: true, slackUserId: true, chatColor: true, tagline: true, country: true, timezone: true, projectsView: true },
     });
     if (!me) return notFound("Usuario no encontrado");
     return NextResponse.json(me);
@@ -50,9 +50,10 @@ export async function PATCH(req: Request) {
         ...(body.chatColor !== undefined ? { chatColor: body.chatColor || null } : {}),
         ...(body.slackUserId !== undefined ? { slackUserId: body.slackUserId || null } : {}),
         ...(body.telegramUsername !== undefined ? { telegramUsername: body.telegramUsername || null } : {}),
+        ...(body.projectsView !== undefined ? { projectsView: body.projectsView } : {}),
         ...(zone ? { country: zone.country, timezone: zone.timezone } : {}),
       },
-      select: { id: true, name: true, email: true, role: true, discordUserId: true, telegramUsername: true, slackUserId: true, chatColor: true, tagline: true, country: true, timezone: true },
+      select: { id: true, name: true, email: true, role: true, discordUserId: true, telegramUsername: true, slackUserId: true, chatColor: true, tagline: true, country: true, timezone: true, projectsView: true },
     });
     // Los avisos (horas de silencio, resúmenes) usan la misma zona.
     if (zone?.timezone) await prisma.notifPrefs.upsert({ where: { userId: auth.user.id }, create: { userId: auth.user.id, tz: zone.timezone }, update: { tz: zone.timezone } });

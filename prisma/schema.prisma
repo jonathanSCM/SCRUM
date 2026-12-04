@@ -35,6 +35,7 @@ model User {
   slackUserId         String?
   country             String? // país o región (código ISO), para la zona horaria
   timezone            String? // zona horaria IANA (ej. America/Lima); las horas de reuniones se muestran en ella
+  projectsView        String? // vista con la que abre Proyectos: "table" (por defecto) o "board"
 
   passwordResetTokens PasswordResetToken[]
   assignedIssues      Task[]               @relation("TaskAssignee")

@@ -36,10 +36,12 @@ export type ProjectCardData = {
 };
 type Status = { id: string; name: string; color: string };
 
-export default function ProjectsView({ projects, statuses, people }: { projects: ProjectCardData[]; statuses: Status[]; people: Array<{ id: string; name: string }> }) {
+export default function ProjectsView({ projects, statuses, people, defaultView = "table" }: { projects: ProjectCardData[]; statuses: Status[]; people: Array<{ id: string; name: string }>; defaultView?: "board" | "table" }) {
   const router = useRouter();
   const toast = useToast();
-  const [view, setView] = useState<"board" | "table">("table");
+  // La vista inicial es la que cada persona eligió en Editar perfil (por defecto, Tabla). Los botones la cambian solo mientras tengas la página abierta.
+  const [view, setView] = useState<"board" | "table">(defaultView);
+  useEffect(() => setView(defaultView), [defaultView]);
   const [items, setItems] = useState(projects);
   const [dragId, setDragId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -48,18 +50,7 @@ export default function ProjectsView({ projects, statuses, people }: { projects:
   useEffect(() => setItems(projects), [projects]);
   // En vivo: si alguien más mueve o edita un proyecto, se ve acá sin recargar.
   useLiveRefresh("/api/live/projects", { paused: !!dragId });
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("projects-view-v2");
-      if (saved === "table" || saved === "board") setView(saved);
-    } catch {}
-  }, []);
-  function changeView(v: "board" | "table") {
-    setView(v);
-    try {
-      localStorage.setItem("projects-view-v2", v);
-    } catch {}
-  }
+  const changeView = setView;
 
   const panRef = useDragScroll<HTMLDivElement>();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -199,7 +190,7 @@ export default function ProjectsView({ projects, statuses, people }: { projects:
         <EmptyState title="Todavía no hay proyectos" hint="Creá el primero: va a tener su propia clave (por ejemplo PRO-1), backlog y sprints." action={<button className="btn-primary btn-sm" onClick={() => setCreating(true)}>Crear proyecto</button>} />
       ) : view === "board" ? (
         <DndContext sensors={sensors} collisionDetection={collide} onDragStart={(e) => setDragId(String(e.active.id))} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDragId(null); router.refresh(); }}>
-          <div ref={panRef} className="flex min-h-[60vh] cursor-grab gap-3 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div ref={panRef} className="flex min-h-[60vh] cursor-grab gap-3 overflow-x-auto pb-3 [scrollbar-width:thin]">
             {statuses.map((s) => (
               <StatusColumn key={s.id} status={s} projects={(lists[s.id] ?? []).map((id) => items.find((p) => p.id === id)).filter((p): p is ProjectCardData => !!p)} onNudge={nudge} />
             ))}

@@ -7,8 +7,8 @@ import ProjectsView, { type ProjectCardData } from "./ProjectsView";
 export const metadata = { title: "Proyectos" };
 
 export default async function ProjectsPage() {
-  const { workspaceId } = await requireWorkspace();
-  const [projects, statuses, taskCounts] = await Promise.all([
+  const { workspaceId, session } = await requireWorkspace();
+  const [projects, statuses, taskCounts, me] = await Promise.all([
     prisma.project.findMany({
       where: { workspaceId, kind: "PROJECT" },
       orderBy: [{ rank: "asc" }, { name: "asc" }], // el orden que puso el equipo; los que nunca se ordenaron, por nombre
@@ -16,7 +16,9 @@ export default async function ProjectsPage() {
     }),
     prisma.statusOption.findMany({ where: { workspaceId }, orderBy: { order: "asc" } }),
     prisma.task.groupBy({ by: ["projectId", "status"], where: { issueType: { not: "EPIC" }, project: { workspaceId, kind: "PROJECT" } }, _count: { _all: true } }),
+    prisma.user.findUnique({ where: { id: session.user.id }, select: { projectsView: true } }),
   ]);
+  const defaultView = me?.projectsView === "board" ? "board" : "table";
 
   const counts = new Map<string, { done: number; total: number }>();
   for (const row of taskCounts) {
@@ -41,5 +43,5 @@ export default async function ProjectsPage() {
   }));
 
   const people = (await membersOf(workspaceId)).map(({ id, name }) => ({ id, name }));
-  return <ProjectsView projects={cards} people={people} statuses={statuses.map((s) => ({ id: s.id, name: s.name, color: s.color }))} />;
+  return <ProjectsView projects={cards} people={people} statuses={statuses.map((s) => ({ id: s.id, name: s.name, color: s.color }))} defaultView={defaultView} />;
 }
