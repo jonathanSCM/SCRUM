@@ -10,6 +10,10 @@ const RULES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: new RegExp(`^/api/issues/by-key/[^/]+$`) },
   { method: "GET", path: /^\/api\/search$/ },
   { method: "GET", path: new RegExp(`^/api/projects/${ID}/export-json$`) },
+  // Reuniones: lista, detalle y texto de la transcripción y los subtítulos (las rutas de audio no están permitidas).
+  { method: "GET", path: /^\/api\/meetings$/ },
+  { method: "GET", path: new RegExp(`^/api/meetings/${ID}$`) },
+  { method: "GET", path: new RegExp(`^/api/meetings/${ID}/recordings$`) },
   // Crear proyectos, sprints (sin iniciar), tickets y notas; mover; comentar
   { method: "POST", path: /^\/api\/ai\/import$/ },
   { method: "POST", path: /^\/api\/ai\/changes$/ },
