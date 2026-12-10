@@ -1,0 +1,72 @@
+// Servidor MCP del Scrum (código puro). Cada herramienta llama a una ruta EXISTENTE con el mismo token,
+// así que los permisos son los de esa ruta (y los de la lista cerrada de tokens IA). Nada nuevo se abre.
+
+export type ToolCall = { method: "GET" | "POST" | "PATCH"; path: string; body?: Record<string, unknown> };
+type ToolDef = { name: string; description: string; inputSchema: Record<string, unknown>; build: (a: Record<string, any>) => ToolCall };
+
+const str = (d: string) => ({ type: "string", description: d });
+const opt = (d: string) => ({ type: "string", description: d });
+const enumOf = (values: readonly string[], d: string) => ({ type: "string", enum: [...values], description: d });
+const STATUS = ["TODO", "IN_PROGRESS", "BLOCKED", "IN_REVIEW", "DONE"] as const;
+const TYPE = ["EPIC", "STORY", "TASK", "BUG"] as const;
+const PRIO = ["URGENTE", "ALTA", "MEDIA", "BAJA"] as const;
+
+export const TOOLS: ToolDef[] = [
+  { name: "listar_proyectos", description: "Lista los proyectos del equipo.", inputSchema: { type: "object", properties: {} }, build: () => ({ method: "GET", path: "/api/ai/projects" }) },
+  { name: "ver_proyecto", description: "Detalle de un proyecto con sus tickets.", inputSchema: { type: "object", properties: { projectId: str("Id del proyecto") }, required: ["projectId"] }, build: (a) => ({ method: "GET", path: `/api/ai/projects/${enc(a.projectId)}` }) },
+  { name: "ver_ticket", description: "Detalle de un ticket por su clave (ej. PRO-12), con comentarios e historial.", inputSchema: { type: "object", properties: { key: str("Clave del ticket, ej. PRO-12") }, required: ["key"] }, build: (a) => ({ method: "GET", path: `/api/issues/by-key/${enc(a.key)}` }) },
+  {
+    name: "crear_proyecto",
+    description: "Crea un proyecto nuevo con su clave.",
+    inputSchema: { type: "object", properties: { name: str("Nombre"), key: opt("Clave corta, ej. PRO (opcional)"), description: opt("Descripción (opcional)") }, required: ["name"] },
+    build: (a) => ({ method: "POST", path: "/api/projects", body: pick(a, ["name", "key", "description"]) }),
+  },
+  {
+    name: "crear_ticket",
+    description: "Crea un ticket en un proyecto.",
+    inputSchema: {
+      type: "object",
+      properties: { projectId: str("Id del proyecto"), title: str("Título"), description: opt("Descripción"), issueType: enumOf(TYPE, "Tipo"), status: enumOf(STATUS, "Estado"), priority: enumOf(PRIO, "Prioridad"), storyPoints: { type: "number", description: "Puntos (opcional)" } },
+      required: ["projectId", "title"],
+    },
+    build: (a) => ({ method: "POST", path: `/api/projects/${enc(a.projectId)}/issues`, body: pick(a, ["title", "description", "issueType", "status", "priority", "storyPoints"]) }),
+  },
+  {
+    name: "actualizar_ticket",
+    description: "Cambia campos de un ticket (título, descripción, tipo, prioridad, puntos).",
+    inputSchema: {
+      type: "object",
+      properties: { issueId: str("Id del ticket"), title: opt("Título"), description: opt("Descripción"), issueType: enumOf(TYPE, "Tipo"), priority: enumOf(PRIO, "Prioridad"), storyPoints: { type: "number" } },
+      required: ["issueId"],
+    },
+    build: (a) => ({ method: "PATCH", path: `/api/issues/${enc(a.issueId)}`, body: pick(a, ["title", "description", "issueType", "priority", "storyPoints"]) }),
+  },
+  {
+    name: "mover_ticket",
+    description: "Mueve un ticket de estado (y opcionalmente de sprint).",
+    inputSchema: { type: "object", properties: { projectId: str("Id del proyecto"), issueId: str("Id del ticket"), status: enumOf(STATUS, "Nuevo estado"), sprintId: opt("Id del sprint (opcional)") }, required: ["projectId", "issueId"] },
+    build: (a) => ({ method: "POST", path: `/api/projects/${enc(a.projectId)}/move`, body: pick(a, ["issueId", "status", "sprintId"]) }),
+  },
+  {
+    name: "comentar_ticket",
+    description: "Agrega un comentario a un ticket.",
+    inputSchema: { type: "object", properties: { issueId: str("Id del ticket"), body: str("Texto del comentario") }, required: ["issueId", "body"] },
+    build: (a) => ({ method: "POST", path: `/api/issues/${enc(a.issueId)}/comments`, body: { body: a.body } }),
+  },
+];
+
+function enc(v: unknown) {
+  return encodeURIComponent(String(v ?? ""));
+}
+function pick(a: Record<string, any>, keys: string[]) {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) if (a[k] !== undefined) out[k] = a[k];
+  return out;
+}
+
+export function toolByName(name: string) {
+  return TOOLS.find((t) => t.name === name);
+}
+
+export const SERVER_INFO = { name: "scrum-proshop", version: "1.0.0" };
+export const PROTOCOL_VERSION = "2025-03-26";
