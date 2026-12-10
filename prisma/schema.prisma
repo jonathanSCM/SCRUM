@@ -20,6 +20,7 @@ enum Role {
 // ya no las usa la app pero se conservan hasta una release de limpieza.
 
 model User {
+  presFiles           PresFile[]
   id                  String    @id @default(cuid())
   name                String
   email               String    @unique
@@ -100,6 +101,7 @@ model StatusOption {
 }
 
 model Project {
+  presFolders PresFolder[] @relation("ProjectPresFolders")
   id          String   @id @default(cuid())
   key         String? // único dentro de cada equipo: @@unique([workspaceId, key])
   name        String
@@ -634,6 +636,7 @@ model Workspace {
   name      String
   slug      String   @unique
   createdAt DateTime @default(now())
+  presFolders PresFolder[]
 
   // Integraciones del equipo. Las claves se guardan cifradas (AES-256-GCM); el "hint" son los últimos 4 caracteres.
   geminiKeyEnc  String?
@@ -1032,4 +1035,37 @@ model MeetingFile {
   uploadedBy User?    @relation("MeetingFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
 
   @@index([meetingId])
+}
+
+// Presentaciones y demos en HTML, por carpetas. Se sirven en el subdominio de presentaciones (PRESENTATIONS_HOST)
+// con un link por archivo. El contenido vive en la base (Bytes).
+model PresFolder {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique // global: el link es /carpeta/archivo en el subdominio
+  active      Boolean  @default(true) // false: todos sus links muestran «desactivado»
+  createdAt   DateTime @default(now())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project? @relation("ProjectPresFolders", fields: [projectId], references: [id], onDelete: SetNull)
+  files       PresFile[]
+}
+
+model PresFile {
+  id           String   @id @default(cuid())
+  slug         String
+  title        String
+  active       Boolean  @default(true) // false: este link muestra «desactivado»
+  tags         String   @default("") // etiquetas separadas por coma, en minúsculas
+  mimeType     String   @default("text/html")
+  size         Int
+  data         Bytes
+  createdAt    DateTime @default(now())
+  folderId     String
+  folder       PresFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  uploadedById String?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@unique([folderId, slug])
 }

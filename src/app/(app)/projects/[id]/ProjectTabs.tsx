@@ -11,6 +11,7 @@ const TABS = [
   { slug: "ceremonies", label: "Ceremonias" },
   { slug: "notes", label: "Notas" },
   { slug: "files", label: "Archivos" },
+  { slug: "presentaciones", label: "Presentaciones" },
   { slug: "chat", label: "Chat" },
   { slug: "reports", label: "Reportes" },
   { slug: "activity", label: "Actividad" },

@@ -140,3 +140,11 @@ Para limpiarlos (una sola vez, desde la terminal del contenedor):
 - **Respaldo antes de desplegar:** `Project.rank` (número, 0 por defecto) y `Task.originId` (nullable). Todo aditivo.
 - **Orden manual de proyectos:** en el tablero de Proyectos se ordenan arrastrando el cuadrito, o con ▲ ▼. El orden es el mismo para todo el equipo y se mantiene dentro de cada fase; los proyectos que nunca se ordenaron salen por nombre y uno nuevo va al final de su fase.
 - **Subtarea → ticket:** en un ticket, cada subtarea tiene «→ ticket». El ticket nuevo hereda texto, responsable, fecha límite, sprint, prioridad y épica/historia del origen, queda relacionado con él (la ficha dice «Viene de una subtarea de X») y la subtarea se marca sola cuando el ticket está Hecho.
+
+## Presentaciones (subdominio aparte)
+
+- Esquema: tablas nuevas `PresFolder` y `PresFile` (`db push` sin tocar datos). Backup de PostgreSQL antes de desplegar.
+- Dominios en Coolify (la app del Scrum): `https://scrum.proshop.lat` y `https://presentaciones.proshop.lat`.
+- DNS: registro para `presentaciones` apuntando a la IP del servidor (o comodín `*.proshop.lat`).
+- Variable de entorno: `PRESENTATIONS_HOST=presentaciones.proshop.lat`. Sin ella, el subdominio no sirve nada.
+- Links públicos: `https://presentaciones.proshop.lat/<carpeta>/<presentacion>`.
