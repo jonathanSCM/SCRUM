@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { PROTOCOL_VERSION, SERVER_INFO, TOOLS, toolByName } from "@/lib/mcp";
+import { apiUser } from "@/lib/session";
 
 // Endpoint MCP (transporte HTTP, JSON-RPC). Requiere un token IA en "Authorization: Bearer …".
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
@@ -29,6 +30,9 @@ async function callTool(req: Request, name: string, args: Record<string, any>) {
 }
 
 export async function POST(req: Request) {
+  // Valida el token (mismo criterio que el resto de la API); las herramientas reenvían ese mismo token.
+  const auth = await apiUser({ workspace: true });
+  if ("error" in auth) return auth.error;
   const authz = req.headers.get("authorization");
   if (!authz || !/^bearer\s/i.test(authz)) {
     return NextResponse.json(fail(null, -32001, "Falta el token (Authorization: Bearer …)"), { status: 401 });
