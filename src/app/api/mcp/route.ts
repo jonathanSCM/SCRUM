@@ -16,14 +16,22 @@ async function callTool(req: Request, name: string, args: Record<string, any>) {
   const tool = toolByName(name);
   if (!tool) return { isError: true, text: `No existe la herramienta «${name}».` };
   const call = tool.build(args ?? {});
-  const origin = new URL(req.url).origin;
+  // Llamada dentro del mismo servidor (no por el dominio público: desde dentro del contenedor, ese camino puede fallar o demorar).
+  const base = `http://127.0.0.1:${process.env.PORT || "3000"}`;
   // Se reenvía el mismo token: la ruta destino aplica sus permisos (y la lista cerrada de tokens IA).
-  const res = await fetch(new URL(call.path, origin), {
-    method: call.method,
-    headers: { Authorization: req.headers.get("authorization") ?? "", ...(call.body ? { "Content-Type": "application/json" } : {}) },
-    body: call.body ? JSON.stringify(call.body) : undefined,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(new URL(call.path, base), {
+      method: call.method,
+      headers: { Authorization: req.headers.get("authorization") ?? "", Host: new URL(req.url).host, ...(call.body ? { "Content-Type": "application/json" } : {}) },
+      body: call.body ? JSON.stringify(call.body) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch (e) {
+    const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    return { isError: true, text: timeout ? "SCRUM tardó demasiado en responder. Reintenta en un momento." : "No se pudo llamar a SCRUM desde el servidor." };
+  }
   const text = await res.text();
   if (!res.ok) return { isError: true, text: `Error ${res.status}: ${text.slice(0, 500)}` };
   return { isError: false, text: text || "{}" };
