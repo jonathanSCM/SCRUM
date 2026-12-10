@@ -9,7 +9,7 @@ export default async function PresentationsPage() {
   const folders = await prisma.presFolder.findMany({
     where: { workspaceId: ws.workspaceId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, slug: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, title: true, size: true } } },
+    select: { id: true, name: true, slug: true, active: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, title: true, size: true, active: true } } },
   });
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-8 sm:px-6">

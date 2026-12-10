@@ -1042,6 +1042,7 @@ model PresFolder {
   id          String   @id @default(cuid())
   name        String
   slug        String   @unique // global: el link es /carpeta/archivo en el subdominio
+  active      Boolean  @default(true) // false: todos sus links muestran «desactivado»
   createdAt   DateTime @default(now())
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -1052,6 +1053,7 @@ model PresFile {
   id           String   @id @default(cuid())
   slug         String
   title        String
+  active       Boolean  @default(true) // false: este link muestra «desactivado»
   mimeType     String   @default("text/html")
   size         Int
   data         Bytes

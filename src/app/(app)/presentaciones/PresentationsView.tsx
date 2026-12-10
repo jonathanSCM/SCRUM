@@ -6,8 +6,8 @@ import { useToast } from "@/components/ui/Toaster";
 import { api } from "@/lib/client";
 import { PRES_FILE_MAX_BYTES } from "@/lib/presentations";
 
-type PresFile = { id: string; slug: string; title: string; size: number };
-type Folder = { id: string; name: string; slug: string; files: PresFile[] };
+type PresFile = { id: string; slug: string; title: string; size: number; active: boolean };
+type Folder = { id: string; name: string; slug: string; active: boolean; files: PresFile[] };
 
 function sizeLabel(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -20,6 +20,7 @@ export default function PresentationsView({ folders, publicHost }: { folders: Fo
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(folders[0]?.id ?? null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   // Enlace público de un archivo: subdominio de presentaciones + /carpeta/archivo.
   const linkOf = (f: Folder, file: PresFile) => (publicHost ? `https://${publicHost}/${f.slug}/${file.slug}` : "");
@@ -47,6 +48,14 @@ export default function PresentationsView({ folders, publicHost }: { folders: Fo
     if (fileInput.current) fileInput.current.value = "";
     if (!res.ok) return toast.error(json.error ?? "No se pudo subir");
     toast.success(`${json.added} archivo${json.added === 1 ? "" : "s"} subido${json.added === 1 ? "" : "s"}`);
+    router.refresh();
+  }
+
+  // Desactivar no borra: el link muestra «desactivado» hasta que se vuelva a activar.
+  async function setActive(url: string, active: boolean) {
+    const res = await api(url, "PATCH", { active });
+    if (!res.ok) return toast.error(res.error);
+    toast.success(active ? "Link activado" : "Link desactivado");
     router.refresh();
   }
 
@@ -98,7 +107,11 @@ export default function PresentationsView({ folders, publicHost }: { folders: Fo
                 {open ? "▾" : "▸"} {f.name}
               </button>
               <span className="font-mono text-xs text-ink-faint">/{f.slug} · {f.files.length} archivo{f.files.length === 1 ? "" : "s"} · {sizeLabel(total)}</span>
-              <button className="ml-auto text-xs text-ink-faint hover:text-danger" onClick={() => removeFolder(f)}>Borrar carpeta</button>
+              {!f.active && <span className="lozenge text-danger">Desactivada</span>}
+              <span className="ml-auto flex items-center gap-3 text-xs">
+                <button className="text-ink-soft hover:text-ink" onClick={() => setActive(`/api/presentations/folders/${f.id}`, !f.active)}>{f.active ? "Desactivar todos los links" : "Activar todos los links"}</button>
+                <button className="text-ink-faint hover:text-danger" onClick={() => removeFolder(f)}>Borrar carpeta</button>
+              </span>
             </div>
 
             {open && (
@@ -113,19 +126,25 @@ export default function PresentationsView({ folders, publicHost }: { folders: Fo
                 <ul className="divide-y divide-line">
                   {f.files.map((file) => {
                     const link = linkOf(f, file);
+                    const previewing = previewId === file.id;
+                    const off = !file.active || !f.active;
                     return (
-                      <li key={file.id} className="flex flex-wrap items-center gap-2 py-2">
-                        <span className="font-semibold text-ink">{file.title}</span>
-                        <span className="text-xs text-ink-faint">{sizeLabel(file.size)}</span>
-                        <span className="ml-auto flex items-center gap-3 text-xs">
-                          {link && (
-                            <>
-                              <a href={link} target="_blank" rel="noreferrer" className="font-semibold text-rust hover:underline">Abrir</a>
-                              <button className="text-ink-soft hover:text-ink" onClick={() => copy(link)}>Copiar link</button>
-                            </>
-                          )}
-                          <button className="text-ink-faint hover:text-danger" onClick={() => removeFile(file)}>Borrar</button>
-                        </span>
+                      <li key={file.id} className="py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={off ? "font-semibold text-ink-faint line-through" : "font-semibold text-ink"}>{file.title}</span>
+                          <span className="text-xs text-ink-faint">{sizeLabel(file.size)}</span>
+                          {off && <span className="lozenge text-danger">Desactivado</span>}
+                          <span className="ml-auto flex flex-wrap items-center gap-3 text-xs">
+                            {link && !off && <a href={link} target="_blank" rel="noreferrer" className="font-semibold text-rust hover:underline">Abrir</a>}
+                            {link && !off && <button className="text-ink-soft hover:text-ink" onClick={() => copy(link)}>Copiar link</button>}
+                            {link && !off && <button className="text-ink-soft hover:text-ink" aria-expanded={previewing} onClick={() => setPreviewId(previewing ? null : file.id)}>{previewing ? "Ocultar vista previa" : "Vista previa"}</button>}
+                            <button className="text-ink-soft hover:text-ink" disabled={!f.active} onClick={() => setActive(`/api/presentations/files/${file.id}`, !file.active)}>{file.active ? "Desactivar link" : "Activar link"}</button>
+                            <button className="text-ink-faint hover:text-danger" onClick={() => removeFile(file)}>Borrar</button>
+                          </span>
+                        </div>
+                        {previewing && link && !off && (
+                          <iframe title={`Vista previa de ${file.title}`} src={link} sandbox="allow-scripts allow-popups" className="mt-3 h-[420px] w-full rounded-md border border-line bg-white" />
+                        )}
                       </li>
                     );
                   })}
