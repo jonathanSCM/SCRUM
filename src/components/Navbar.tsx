@@ -21,6 +21,7 @@ const LINKS = [
   { href: "/chat", label: "Chat" },
   { href: "/calendar", label: "Calendario" },
   { href: "/library", label: "Biblioteca" },
+  { href: "/presentaciones", label: "Presentaciones" },
   { href: "/people", label: "Equipo" },
 ];
 
