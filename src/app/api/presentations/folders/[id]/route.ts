@@ -10,10 +10,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const auth = await apiUser({ workspace: true });
   if ("error" in auth) return auth.error;
-  const parsed = parseBody(z.object({ active: z.boolean() }), await readJson(req));
+  const parsed = parseBody(z.object({ active: z.boolean().optional(), projectId: z.string().nullable().optional() }).refine((v) => v.active !== undefined || v.projectId !== undefined), await readJson(req));
   if ("error" in parsed) return parsed.error;
   try {
-    const n = await prisma.presFolder.updateMany({ where: { id, workspaceId: auth.user.workspaceId! }, data: { active: parsed.data.active } });
+    if (parsed.data.projectId) {
+      const ok = await prisma.project.findFirst({ where: { id: parsed.data.projectId, workspaceId: auth.user.workspaceId!, kind: "PROJECT" }, select: { id: true } });
+      if (!ok) return NextResponse.json({ error: "Proyecto no encontrado" }, { status: 400 });
+    }
+    const data = { ...(parsed.data.active !== undefined ? { active: parsed.data.active } : {}), ...(parsed.data.projectId !== undefined ? { projectId: parsed.data.projectId } : {}) };
+    const n = await prisma.presFolder.updateMany({ where: { id, workspaceId: auth.user.workspaceId! }, data });
     if (n.count === 0) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (e) {

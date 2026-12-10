@@ -101,6 +101,7 @@ model StatusOption {
 }
 
 model Project {
+  presFolders PresFolder[] @relation("ProjectPresFolders")
   id          String   @id @default(cuid())
   key         String? // único dentro de cada equipo: @@unique([workspaceId, key])
   name        String
@@ -1046,6 +1047,8 @@ model PresFolder {
   createdAt   DateTime @default(now())
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project? @relation("ProjectPresFolders", fields: [projectId], references: [id], onDelete: SetNull)
   files       PresFile[]
 }
 
@@ -1054,6 +1057,7 @@ model PresFile {
   slug         String
   title        String
   active       Boolean  @default(true) // false: este link muestra «desactivado»
+  tags         String   @default("") // etiquetas separadas por coma, en minúsculas
   mimeType     String   @default("text/html")
   size         Int
   data         Bytes

@@ -67,3 +67,23 @@ export const PRES_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
     "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; media-src 'self' https: data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors *",
 };
+
+// Etiquetas: "Cliente, 2026 ,demo" -> ["cliente","2026","demo"]. Sin repetidas, máximo 10, cada una de hasta 30 caracteres.
+export function normalizeTags(input: string[] | string): string[] {
+  const raw = Array.isArray(input) ? input : input.split(",");
+  const out: string[] = [];
+  for (const t of raw) {
+    const clean = t.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 30);
+    if (clean && !out.includes(clean)) out.push(clean);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+export function tagsToString(tags: string[]): string {
+  return normalizeTags(tags).join(",");
+}
+
+export function tagsFromString(s: string): string[] {
+  return s ? s.split(",").filter(Boolean) : [];
+}

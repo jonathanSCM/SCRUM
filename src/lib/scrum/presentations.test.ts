@@ -40,3 +40,16 @@ describe("presentaciones", () => {
     expect(parsePublicPath("/api/x/y")).toBeNull(); // tres niveles no
   });
 });
+
+import { normalizeTags, tagsFromString, tagsToString } from "../presentations";
+describe("etiquetas", () => {
+  it("normaliza", () => {
+    expect(normalizeTags(" Cliente, 2026 ,,CLIENTE, demo ")).toEqual(["cliente", "2026", "demo"]);
+    expect(normalizeTags(Array.from({ length: 15 }, (_, i) => `t${i}`))).toHaveLength(10);
+    expect(normalizeTags(["x".repeat(50)])[0]).toHaveLength(30);
+  });
+  it("ida y vuelta", () => {
+    expect(tagsFromString(tagsToString(["a", "b c"]))).toEqual(["a", "b c"]);
+    expect(tagsFromString("")).toEqual([]);
+  });
+});
