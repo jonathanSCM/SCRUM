@@ -14,6 +14,7 @@ const IDENTITY_ONLY = [
   "app-version/", // versión desplegada de la app (pública, sin datos)
   "extension/", // la extensión de Meet: token propio (scope EXTENSION) y equipo comprobado dentro de cada ruta
   "auth/", // login, registro de la primera cuenta, recuperar contraseña
+  "mcp/oauth/", // OAuth del conector: registro y canje de código son públicos (PKCE + código de un solo uso); aprobar sí exige sesión
   "invite/", // aceptar una invitación: se valida con el enlace secreto, sin sesión previa
   "push/", // suscripciones del navegador de la propia persona
   "ntfy/", // el canal de avisos al teléfono de la propia persona
