@@ -10,7 +10,7 @@ export default async function PresentationsPage() {
     prisma.presFolder.findMany({
       where: { workspaceId: ws.workspaceId },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, slug: true, active: true, projectId: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, title: true, size: true, active: true, tags: true } } },
+      select: { id: true, name: true, slug: true, active: true, projectId: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, shortCode: true, title: true, size: true, active: true, tags: true } } },
     }),
     prisma.project.findMany({ where: { workspaceId: ws.workspaceId, kind: "PROJECT" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);

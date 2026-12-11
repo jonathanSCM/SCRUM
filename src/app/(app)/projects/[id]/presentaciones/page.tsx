@@ -11,7 +11,7 @@ export default async function ProjectPresentationsPage({ params }: { params: Pro
   const folders = await prisma.presFolder.findMany({
     where: { projectId: id },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, slug: true, active: true, projectId: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, title: true, size: true, active: true, tags: true } } },
+    select: { id: true, name: true, slug: true, active: true, projectId: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, shortCode: true, title: true, size: true, active: true, tags: true } } },
   });
   return (
     <div className="pt-6">

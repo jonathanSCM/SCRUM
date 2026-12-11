@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui/Toaster";
 import { api } from "@/lib/client";
 import { PRES_FILE_MAX_BYTES, tagsFromString } from "@/lib/presentations";
 
-type PresFile = { id: string; slug: string; title: string; size: number; active: boolean; tags: string };
+type PresFile = { id: string; slug: string; shortCode: string | null; title: string; size: number; active: boolean; tags: string };
 export type PresFolder = { id: string; name: string; slug: string; active: boolean; projectId: string | null; files: PresFile[] };
 export type ProjectOption = { id: string; name: string };
 
@@ -62,7 +62,7 @@ export default function PresentationsView({ folders, publicHost, projects, locke
       .filter((f) => (!q && !tagFilter) || f.files.length > 0 || f.name.toLowerCase().includes(q));
   }, [folders, query, projectFilter, tagFilter]);
 
-  const linkOf = (f: PresFolder, file: PresFile) => (publicHost ? `https://${publicHost}/${f.slug}/${file.slug}` : "");
+  const linkOf = (f: PresFolder, file: PresFile) => (publicHost ? (file.shortCode ? `https://${publicHost}/s/${file.shortCode}` : `https://${publicHost}/${f.slug}/${file.slug}`) : "");
 
   function toggleOpen(id: string) {
     setOpenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
