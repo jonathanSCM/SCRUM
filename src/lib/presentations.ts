@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 // Presentaciones: lógica pura (sin base de datos), usada por las rutas y las pruebas.
 
 export const PRES_FILE_MAX_BYTES = 10 * 1024 * 1024; // por archivo
@@ -87,3 +88,13 @@ export function tagsToString(tags: string[]): string {
 export function tagsFromString(s: string): string[] {
   return s ? s.split(",").filter(Boolean) : [];
 }
+
+// Código corto para el enlace público (/s/{código}). 7 caracteres alfanuméricos.
+const SHORT_ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export function newShortCode(): string {
+  const bytes = randomBytes(7);
+  let out = "";
+  for (const b of bytes) out += SHORT_ALPHABET[b % SHORT_ALPHABET.length];
+  return out;
+}
+export const SHORT_CODE_RE = /^[A-Za-z0-9]{7}$/;

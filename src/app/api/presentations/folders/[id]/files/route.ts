@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiUser } from "@/lib/session";
 import { errorResponse } from "@/lib/api";
-import { folderSizeAfter, slugify, titleFromFilename, uniqueSlug, validatePresentationFile } from "@/lib/presentations";
+import { folderSizeAfter, newShortCode, slugify, titleFromFilename, uniqueSlug, validatePresentationFile } from "@/lib/presentations";
 
 const MAX_FILES_PER_UPLOAD = 20;
 
@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const used = await prisma.presFile.aggregate({ where: { folderId: id }, _sum: { size: true } });
     let total = used._sum.size ?? 0;
     const taken = new Set((await prisma.presFile.findMany({ where: { folderId: id }, select: { slug: true } })).map((f) => f.slug));
-    const rows: Array<{ slug: string; title: string; size: number; data: Buffer<ArrayBuffer>; folderId: string; uploadedById: string }> = [];
+    const rows: Array<{ slug: string; shortCode: string; title: string; size: number; data: Buffer<ArrayBuffer>; folderId: string; uploadedById: string }> = [];
     for (const file of files) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const problem = validatePresentationFile(file.name, file.size, bytes) ?? folderSizeAfter(total, bytes.byteLength);
@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       total += bytes.byteLength;
       const slug = uniqueSlug(slugify(titleFromFilename(file.name), "presentacion"), taken);
       taken.add(slug);
-      rows.push({ slug, title: titleFromFilename(file.name), size: bytes.byteLength, data: Buffer.from(bytes), folderId: id, uploadedById: auth.user.id });
+      rows.push({ slug, shortCode: newShortCode(), title: titleFromFilename(file.name), size: bytes.byteLength, data: Buffer.from(bytes), folderId: id, uploadedById: auth.user.id });
     }
     await prisma.presFile.createMany({ data: rows });
     return NextResponse.json({ ok: true, added: rows.length }, { status: 201 });

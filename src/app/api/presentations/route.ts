@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { newShortCode } from "@/lib/presentations";
 import { prisma } from "@/lib/prisma";
 import { apiUser } from "@/lib/session";
 import { errorResponse } from "@/lib/api";
@@ -12,8 +13,15 @@ export async function GET() {
     const folders = await prisma.presFolder.findMany({
       where: { workspaceId: auth.user.workspaceId! },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, slug: true, active: true, projectId: true, createdAt: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, title: true, size: true, active: true, tags: true, createdAt: true } } },
+      select: { id: true, name: true, slug: true, active: true, projectId: true, createdAt: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, shortCode: true, title: true, size: true, active: true, tags: true, createdAt: true } } },
     });
+    // Presentaciones anteriores a los enlaces cortos: se les asigna uno al listar.
+    for (const f of folders) for (const x of f.files) {
+      if (!x.shortCode) {
+        x.shortCode = newShortCode();
+        await prisma.presFile.update({ where: { id: x.id }, data: { shortCode: x.shortCode } }).catch(() => null);
+      }
+    }
     return NextResponse.json({ folders: folders.map((f) => ({ ...f, createdAt: f.createdAt.toISOString(), files: f.files.map((x) => ({ ...x, createdAt: x.createdAt.toISOString() })) })) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return errorResponse(e);

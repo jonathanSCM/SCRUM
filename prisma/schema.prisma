@@ -1055,6 +1055,7 @@ model PresFolder {
 model PresFile {
   id           String   @id @default(cuid())
   slug         String
+  shortCode    String?  @unique // enlace corto: /s/{shortCode} en el subdominio
   title        String
   active       Boolean  @default(true) // false: este link muestra «desactivado»
   tags         String   @default("") // etiquetas separadas por coma, en minúsculas
