@@ -11,6 +11,12 @@ const RULES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/api\/search$/ },
   { method: "GET", path: new RegExp(`^/api/projects/${ID}/export-json$`) },
   // Reuniones: lista, detalle y texto de la transcripción y los subtítulos (las rutas de audio no están permitidas).
+  // Archivos y enlaces de tareas y proyectos (lectura y descarga), y todas las presentaciones con su proyecto.
+  { method: "GET", path: new RegExp(`^/api/attachments/${ID}$`) },
+  { method: "GET", path: new RegExp(`^/api/projects/${ID}/resources$`) },
+  { method: "GET", path: new RegExp(`^/api/resources/${ID}$`) },
+  { method: "GET", path: new RegExp(`^/api/resources/${ID}/file$`) },
+  { method: "GET", path: /^\/api\/presentations$/ },
   { method: "GET", path: /^\/api\/meetings$/ },
   { method: "GET", path: new RegExp(`^/api/meetings/${ID}$`) },
   { method: "GET", path: new RegExp(`^/api/meetings/${ID}/recordings$`) },
