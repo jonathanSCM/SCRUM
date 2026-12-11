@@ -95,6 +95,21 @@ export default function PresentationsView({ folders, publicHost, projects, locke
   }
 
   // Desactivar no borra: el link muestra «desactivado» hasta que se vuelva a activar.
+  async function replaceFile(file: PresFile, files: FileList | null, input: HTMLInputElement) {
+    const next = files?.[0];
+    if (!next) return;
+    const form = new FormData();
+    form.append("file", next);
+    setBusy(true);
+    const res = await fetch(`/api/presentations/files/${file.id}/replace`, { method: "POST", body: form });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    input.value = "";
+    if (!res.ok) return toast.error(json.error ?? "No se pudo reemplazar");
+    toast.success("Presentación reemplazada. El enlace sigue igual.");
+    router.refresh();
+  }
+
   async function patch(url: string, body: object, ok: string) {
     const res = await api(url, "PATCH", body);
     if (!res.ok) return toast.error(res.error);
@@ -242,6 +257,10 @@ export default function PresentationsView({ folders, publicHost, projects, locke
                             {link && !off && <button className="text-ink-soft hover:text-ink" onClick={() => copy(link)}>Copiar link</button>}
                             {link && !off && <button className="text-ink-soft hover:text-ink" aria-expanded={previewing} onClick={() => setPreviewId(previewing ? null : file.id)}>{previewing ? "Ocultar vista previa" : "Vista previa"}</button>}
                             <button className="text-ink-soft hover:text-ink" disabled={!f.active} onClick={() => patch(`/api/presentations/files/${file.id}`, { active: !file.active }, file.active ? "Link desactivado" : "Link activado")}>{file.active ? "Desactivar link" : "Activar link"}</button>
+                            <label className="cursor-pointer text-ink-soft hover:text-ink">
+                              Reemplazar
+                              <input type="file" accept=".html,.htm,text/html" className="sr-only" disabled={busy} onChange={(e) => replaceFile(file, e.target.files, e.currentTarget)} />
+                            </label>
                             <button className="text-ink-faint hover:text-danger" onClick={() => removeFile(file)}>Borrar</button>
                           </div>
                           {previewing && link && !off && <iframe title={`Vista previa de ${file.title}`} src={link} sandbox="allow-scripts allow-popups" className="h-[420px] w-full rounded-md border border-line bg-white" />}
