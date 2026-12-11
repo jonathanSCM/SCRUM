@@ -1,3 +1,4 @@
+import { getBaseUrl } from "@/lib/baseUrl";
 import { NextResponse } from "next/server";
 import { PROTOCOL_VERSION, SERVER_INFO, TOOLS, toolByName } from "@/lib/mcp";
 import { apiUser } from "@/lib/session";
@@ -40,7 +41,7 @@ async function callTool(req: Request, name: string, args: Record<string, any>) {
 export async function POST(req: Request) {
   // Valida el token (mismo criterio que el resto de la API); las herramientas reenvían ese mismo token.
   // Sin token válido: 401 indicando dónde está la autorización (OAuth para asistentes que lo piden).
-  const challenge = `Bearer resource_metadata="${new URL(req.url).origin}/.well-known/oauth-protected-resource"`;
+  const challenge = `Bearer resource_metadata="${getBaseUrl()}/.well-known/oauth-protected-resource"`;
   const authz = req.headers.get("authorization");
   if (!authz || !/^bearer\s/i.test(authz)) {
     return NextResponse.json(fail(null, -32001, "Falta el token (Authorization: Bearer …)"), { status: 401, headers: { "WWW-Authenticate": challenge } });

@@ -44,3 +44,15 @@ export function authorizationServerMetadata(origin: string) {
 export function protectedResourceMetadata(origin: string) {
   return { resource: `${origin}/api/mcp`, authorization_servers: [origin], bearer_methods_supported: ["header"] };
 }
+
+// CORS para las rutas OAuth: el asistente las llama desde el navegador (registro, metadatos y token).
+export const OAUTH_CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Max-Age": "600",
+};
+
+export function oauthPreflight() {
+  return new Response(null, { status: 204, headers: OAUTH_CORS });
+}
