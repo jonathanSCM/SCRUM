@@ -60,6 +60,24 @@ export const TOOLS: ToolDef[] = [
     build: (a) => ({ method: "GET", path: `/api/meetings?from=${enc(a.from)}&to=${enc(a.to)}` }),
   },
   {
+    name: "listar_recursos",
+    description: "Archivos y enlaces (Drive u otros) de un proyecto. Con taskId, solo los de esa tarea.",
+    inputSchema: { type: "object", properties: { projectId: str("Id del proyecto"), taskId: str("Id de la tarea (opcional)") }, required: ["projectId"] },
+    build: (a) => ({ method: "GET", path: `/api/projects/${enc(a.projectId)}/resources${a.taskId ? `?task=${enc(a.taskId)}` : ""}` }),
+  },
+  {
+    name: "descargar_archivo",
+    description: "Descarga un archivo subido a una tarea (tipo adjunto) o a un proyecto (tipo recurso). Devuelve el contenido en base64 y el nombre. Los enlaces no se descargan: usa listar_recursos y toma su url.",
+    inputSchema: { type: "object", properties: { tipo: enumOf(["adjunto", "recurso"], "adjunto = archivo de tarea; recurso = archivo del proyecto"), id: str("Id del archivo") }, required: ["tipo", "id"] },
+    build: (a) => ({ method: "GET", path: a.tipo === "adjunto" ? `/api/attachments/${enc(a.id)}` : `/api/resources/${enc(a.id)}/file` }),
+  },
+  {
+    name: "listar_presentaciones",
+    description: "Todas las carpetas de presentaciones (con su proyecto vinculado, si tiene) y sus archivos, con el enlace público de cada uno.",
+    inputSchema: { type: "object", properties: {} },
+    build: () => ({ method: "GET", path: "/api/presentations" }),
+  },
+  {
     name: "ver_transcripciones",
     description: "Grabaciones de una reunión con su transcripción y subtítulos (texto; no incluye audio).",
     inputSchema: { type: "object", properties: { meetingId: str("Id de la reunión (de listar_reuniones)") }, required: ["meetingId"] },

@@ -468,6 +468,7 @@ describe("token IA", () => {
       ["POST", "/api/projects"], ["PATCH", "/api/projects/abc123"], ["POST", "/api/projects/abc123/issues"], ["POST", "/api/projects/abc123/sprints"],
       ["PATCH", "/api/issues/abc123"], ["POST", "/api/issues/abc123/comments"], ["POST", "/api/projects/abc123/notes"], ["GET", "/api/issues/by-key/SAI-2"],
       ["GET", "/api/meetings"], ["GET", "/api/meetings/abc123"], ["GET", "/api/meetings/abc123/recordings"],
+      ["GET", "/api/attachments/abc123"], ["GET", "/api/projects/abc123/resources"], ["GET", "/api/resources/abc123"], ["GET", "/api/resources/abc123/file"], ["GET", "/api/presentations"],
     ];
     for (const [m, p] of ok) expect(isAllowedForToken(m, p), `${m} ${p}`).toBe(true);
     const no: Array<[string, string]> = [
@@ -476,6 +477,7 @@ describe("token IA", () => {
       ["POST", "/api/projects/abc123/telegram"], ["POST", "/api/push/subscribe"], ["PATCH", "/api/users/me"], ["POST", "/api/statuses"], ["POST", "/api/projects/abc123/discord-webhook"],
       ["GET", "/api/ai/projects/abc/extra"], ["POST", "/api/ai/projects"],
       ["GET", "/api/meetings/abc123/recordings/r1/audio"], ["GET", "/api/meetings/abc123/recordings/r1/audio/1"], ["POST", "/api/meetings"], ["DELETE", "/api/meetings/abc123"],
+      ["DELETE", "/api/attachments/abc123"], ["DELETE", "/api/resources/abc123"], ["POST", "/api/presentations"], ["DELETE", "/api/presentations/folders/abc123"],
     ];
     for (const [m, p] of no) expect(isAllowedForToken(m, p), `${m} ${p}`).toBe(false);
   });

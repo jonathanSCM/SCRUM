@@ -33,8 +33,16 @@ async function callTool(req: Request, name: string, args: Record<string, any>) {
     const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
     return { isError: true, text: timeout ? "SCRUM tardó demasiado en responder. Reintenta en un momento." : "No se pudo llamar a SCRUM desde el servidor." };
   }
+  if (!res.ok) return { isError: true, text: `Error ${res.status}: ${(await res.text()).slice(0, 500)}` };
+  // Archivos (no JSON ni texto): se devuelven en base64 con su nombre y tipo.
+  const type = res.headers.get("content-type") ?? "";
+  if (!/^(application\/json|text\/)/.test(type)) {
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const disp = res.headers.get("content-disposition") ?? "";
+    const filename = decodeURIComponent((disp.match(/filename\*=UTF-8''([^;]+)/)?.[1] ?? "archivo").replace(/"/g, ""));
+    return { isError: false, text: JSON.stringify({ filename, mimeType: type, size: bytes.length, base64: bytes.toString("base64") }) };
+  }
   const text = await res.text();
-  if (!res.ok) return { isError: true, text: `Error ${res.status}: ${text.slice(0, 500)}` };
   return { isError: false, text: text || "{}" };
 }
 
