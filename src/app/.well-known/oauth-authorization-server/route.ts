@@ -1,6 +1,9 @@
-import { NextResponse } from "next/server";
-import { authorizationServerMetadata } from "@/lib/mcpOAuth";
+import { authorizationServerMetadata, OAUTH_CORS, oauthPreflight } from "@/lib/mcpOAuth";
+
+export async function OPTIONS() {
+  return oauthPreflight();
+}
 
 export async function GET(req: Request) {
-  return NextResponse.json(authorizationServerMetadata(new URL(req.url).origin), { headers: { "Cache-Control": "public, max-age=3600" } });
+  return Response.json(authorizationServerMetadata(new URL(req.url).origin), { headers: { ...OAUTH_CORS, "Cache-Control": "public, max-age=3600" } });
 }

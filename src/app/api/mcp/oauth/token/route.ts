@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
+import { OAUTH_CORS, oauthPreflight } from "@/lib/mcpOAuth";
+
+export async function OPTIONS() {
+  return oauthPreflight();
+}
 import { prisma } from "@/lib/prisma";
 import { generateToken, hashToken } from "@/lib/apiToken";
 import { encryptSecret } from "@/lib/secretBox";
 import { hashCode, pkceMatches } from "@/lib/mcpOAuth";
 
-const bad = (error: string) => NextResponse.json({ error }, { status: 400, headers: { "Cache-Control": "no-store" } });
+const bad = (error: string) => NextResponse.json({ error }, { status: 400, headers: { ...OAUTH_CORS, "Cache-Control": "no-store" } });
 
 // Cambia el código por un token de acceso (Bearer). El token queda como una conexión MCP del dueño.
 export async function POST(req: Request) {
@@ -23,5 +28,5 @@ export async function POST(req: Request) {
   await prisma.apiToken.create({
     data: { userId: row.userId, workspaceId: row.workspaceId, tokenHash: hashToken(token), tokenEnc: encryptSecret(token), prefix: token.slice(0, 10), name: client?.name ?? "Conector MCP", scope: "MCP" },
   });
-  return NextResponse.json({ access_token: token, token_type: "Bearer" }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ access_token: token, token_type: "Bearer" }, { headers: { ...OAUTH_CORS, "Cache-Control": "no-store" } });
 }
