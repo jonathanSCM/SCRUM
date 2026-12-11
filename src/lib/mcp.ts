@@ -53,6 +53,18 @@ export const TOOLS: ToolDef[] = [
     inputSchema: { type: "object", properties: { issueId: str("Id del ticket"), body: str("Texto del comentario") }, required: ["issueId", "body"] },
     build: (a) => ({ method: "POST", path: `/api/issues/${enc(a.issueId)}/comments`, body: { body: a.body } }),
   },
+  {
+    name: "listar_reuniones",
+    description: "Lista las reuniones de un rango de fechas (máximo 120 días). Devuelve id, título, fecha y proyecto.",
+    inputSchema: { type: "object", properties: { from: str("Desde, AAAA-MM-DD"), to: str("Hasta, AAAA-MM-DD") }, required: ["from", "to"] },
+    build: (a) => ({ method: "GET", path: `/api/meetings?from=${enc(a.from)}&to=${enc(a.to)}` }),
+  },
+  {
+    name: "ver_transcripciones",
+    description: "Grabaciones de una reunión con su transcripción y subtítulos (texto; no incluye audio).",
+    inputSchema: { type: "object", properties: { meetingId: str("Id de la reunión (de listar_reuniones)") }, required: ["meetingId"] },
+    build: (a) => ({ method: "GET", path: `/api/meetings/${enc(a.meetingId)}/recordings` }),
+  },
 ];
 
 function enc(v: unknown) {

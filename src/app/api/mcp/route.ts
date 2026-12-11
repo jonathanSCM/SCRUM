@@ -39,11 +39,16 @@ async function callTool(req: Request, name: string, args: Record<string, any>) {
 
 export async function POST(req: Request) {
   // Valida el token (mismo criterio que el resto de la API); las herramientas reenvían ese mismo token.
-  const auth = await apiUser({ workspace: true });
-  if ("error" in auth) return auth.error;
+  // Sin token válido: 401 indicando dónde está la autorización (OAuth para asistentes que lo piden).
+  const challenge = `Bearer resource_metadata="${new URL(req.url).origin}/.well-known/oauth-protected-resource"`;
   const authz = req.headers.get("authorization");
   if (!authz || !/^bearer\s/i.test(authz)) {
-    return NextResponse.json(fail(null, -32001, "Falta el token (Authorization: Bearer …)"), { status: 401 });
+    return NextResponse.json(fail(null, -32001, "Falta el token (Authorization: Bearer …)"), { status: 401, headers: { "WWW-Authenticate": challenge } });
+  }
+  const auth = await apiUser({ workspace: true });
+  if ("error" in auth) {
+    auth.error.headers.set("WWW-Authenticate", challenge);
+    return auth.error;
   }
   const body = (await req.json().catch(() => null)) as Rpc | Rpc[] | null;
   if (!body) return NextResponse.json(fail(null, -32700, "JSON inválido"), { status: 400 });

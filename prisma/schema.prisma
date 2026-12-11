@@ -1069,3 +1069,24 @@ model PresFile {
 
   @@unique([folderId, slug])
 }
+
+// Conectores MCP por OAuth (ChatGPT y otros que piden OAuth). Cada conexión aprobada crea un ApiToken con scope "MCP".
+model McpClient {
+  id           String   @id @default(cuid()) // client_id
+  name         String
+  redirectUris String   // JSON: lista de URIs de vuelta permitidas
+  createdAt    DateTime @default(now())
+}
+
+// Código de autorización de un solo uso (se guarda solo su hash), con su desafío PKCE.
+model McpAuthCode {
+  codeHash      String   @id
+  clientId      String
+  userId        String
+  workspaceId   String
+  redirectUri   String
+  codeChallenge String
+  expiresAt     DateTime
+  used          Boolean  @default(false)
+  createdAt     DateTime @default(now())
+}

@@ -13,9 +13,6 @@ type LogRow = { route: string; createdAt: string };
 // Ajustes → Token IA: para que un asistente (Claude, ChatGPT…) lea y cargue proyectos en tu nombre.
 // Puedes tener varios tokens con nombre y volver a copiar el prompt (con el token) cuando quieras.
 export default function AiTokenCard({ userName }: { userName: string }) {
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
-  const mcpUrl = `${origin}/api/mcp`;
   const toast = useToast();
   const confirm = useConfirm();
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
@@ -104,27 +101,9 @@ export default function AiTokenCard({ userName }: { userName: string }) {
     <section className="space-y-4 rounded-lg border border-line bg-card p-5">
       <h2 className="font-display text-lg font-extrabold text-ink">Tokens IA</h2>
       <p className="text-sm text-ink-soft">
-        Dale un token a tu asistente (Claude, ChatGPT…) para que lea tus proyectos y cargue épicas, historias, tareas y notas por ti. Lo que haga queda registrado a tu nombre, con tus mismos permisos.
+        Dale un token a un asistente que lo pida (por ejemplo Claude) para que lea tus proyectos y cargue épicas, historias, tareas y notas por ti. Lo que haga queda registrado a tu nombre, con tus mismos permisos.
         Puedes tener varios (uno por asistente) y volver a copiar el prompt cuando quieras. Nunca puede iniciar ni completar sprints, ni borrar proyectos.
       </p>
-
-      <div className="space-y-2 rounded-md border border-line bg-card-2 p-3">
-        <p className="text-sm font-semibold text-ink">Conectar un asistente con MCP</p>
-        <p className="text-sm text-ink-soft">Si tu asistente admite conectores o servidores MCP, puedes conectarlo directo al Scrum (leer y editar proyectos y tickets, sin borrar):</p>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-soft">
-          <li>Crea o copia un token de la lista de abajo (o regénéralo). Dale un nombre como «Asistente».</li>
-          <li>En tu asistente, busca la opción para agregar un <span className="font-semibold">conector o servidor MCP personalizado</span> y pega esta URL:</li>
-        </ol>
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="break-all rounded-md border border-line bg-card px-2 py-1 font-mono text-xs text-ink">{mcpUrl}</code>
-          <button className="btn-ghost btn-sm" onClick={() => copy(mcpUrl, "URL del servidor MCP")}>Copiar URL</button>
-        </div>
-        <ol start={3} className="list-decimal space-y-1 pl-5 text-sm text-ink-soft">
-          <li>En la autenticación, elige <span className="font-semibold">Bearer</span> (token) y pega el token.</li>
-          <li>Guarda y prueba con algo como «lista mis proyectos del Scrum».</li>
-        </ol>
-        <p className="text-xs text-ink-faint">No pegues el token en ningún chat: solo en la configuración del conector. Si se filtra, revócalo o regéneralo.</p>
-      </div>
 
       {loading ? (
         <div className="skeleton h-10 w-full" />

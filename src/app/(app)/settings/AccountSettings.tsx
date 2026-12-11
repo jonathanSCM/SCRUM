@@ -5,6 +5,7 @@ import { api } from "@/lib/client";
 import { useToast } from "@/components/ui/Toaster";
 import { PwaCard } from "@/components/PwaControls";
 import AiTokenCard from "@/components/AiTokenCard";
+import McpConnectionsCard from "@/components/McpConnectionsCard";
 import NtfyCard from "@/components/NtfyCard";
 import NotifPrefsCard from "@/components/NotifPrefsCard";
 
@@ -51,6 +52,9 @@ export default function AccountSettings({ userName }: { userName: string }) {
       </Section>
       <Section title="Tokens de IA" hint="Para conectar un asistente externo a tu cuenta (puedes tener varios)">
         <AiTokenCard userName={userName} />
+      </Section>
+      <Section title="Conectores MCP" hint="Conectar un asistente con OAuth (inicias sesión y apruebas)">
+        <McpConnectionsCard />
       </Section>
       <Section title="Cambiar contraseña" hint="Actualiza tu contraseña de acceso">
         <form onSubmit={changePassword} className="space-y-4">
