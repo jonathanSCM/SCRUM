@@ -17,6 +17,18 @@ async function callTool(req: Request, name: string, args: Record<string, any>) {
   const tool = toolByName(name);
   if (!tool) return { isError: true, text: `No existe la herramienta «${name}».` };
   const call = tool.build(args ?? {});
+  // Archivo a subir: se manda como multipart (campo "file"), igual que desde la web.
+  let body: BodyInit | undefined;
+  let jsonHeader = false;
+  if (call.file) {
+    const bytes = Buffer.from(call.file.base64, "base64");
+    const form = new FormData();
+    form.append("file", new File([bytes], call.file.filename, { type: call.file.mimeType }));
+    body = form;
+  } else if (call.body) {
+    body = JSON.stringify(call.body);
+    jsonHeader = true;
+  }
   // Llamada dentro del mismo servidor (no por el dominio público: desde dentro del contenedor, ese camino puede fallar o demorar).
   const base = `http://127.0.0.1:${process.env.PORT || "3000"}`;
   // Se reenvía el mismo token: la ruta destino aplica sus permisos (y la lista cerrada de tokens IA).
@@ -24,8 +36,8 @@ async function callTool(req: Request, name: string, args: Record<string, any>) {
   try {
     res = await fetch(new URL(call.path, base), {
       method: call.method,
-      headers: { Authorization: req.headers.get("authorization") ?? "", Host: new URL(req.url).host, ...(call.body ? { "Content-Type": "application/json" } : {}) },
-      body: call.body ? JSON.stringify(call.body) : undefined,
+      headers: { Authorization: req.headers.get("authorization") ?? "", Host: new URL(req.url).host, ...(jsonHeader ? { "Content-Type": "application/json" } : {}) },
+      body,
       cache: "no-store",
       signal: AbortSignal.timeout(25_000),
     });

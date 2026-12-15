@@ -1,7 +1,13 @@
 // Servidor MCP del Scrum (código puro). Cada herramienta llama a una ruta EXISTENTE con el mismo token,
 // así que los permisos son los de esa ruta (y los de la lista cerrada de tokens IA). Nada nuevo se abre.
 
-export type ToolCall = { method: "GET" | "POST" | "PATCH"; path: string; body?: Record<string, unknown> };
+export type ToolCall = {
+  method: "GET" | "POST" | "PATCH";
+  path: string;
+  body?: Record<string, unknown>;
+  // Archivo a subir (multipart, campo "file"): el contenido llega en base64.
+  file?: { filename: string; mimeType: string; base64: string };
+};
 type ToolDef = { name: string; description: string; inputSchema: Record<string, unknown>; build: (a: Record<string, any>) => ToolCall };
 
 const str = (d: string) => ({ type: "string", description: d });
@@ -76,6 +82,18 @@ export const TOOLS: ToolDef[] = [
     description: "Todas las carpetas de presentaciones (con su proyecto vinculado, si tiene) y sus archivos, con el enlace público de cada uno.",
     inputSchema: { type: "object", properties: {} },
     build: () => ({ method: "GET", path: "/api/presentations" }),
+  },
+  {
+    name: "adjuntar_enlace",
+    description: "Agrega un enlace (Drive u otro) a una tarea. Devuelve el enlace creado.",
+    inputSchema: { type: "object", properties: { projectId: str("Id del proyecto de la tarea"), taskId: str("Id de la tarea"), url: str("Enlace completo, https://…"), title: opt("Título (opcional)") }, required: ["projectId", "taskId", "url"] },
+    build: (a) => ({ method: "POST", path: `/api/projects/${enc(a.projectId)}/resources`, body: { url: a.url, title: a.title || undefined, taskId: a.taskId } }),
+  },
+  {
+    name: "adjuntar_archivo",
+    description: "Sube un archivo a una tarea. El contenido va en base64 (máximo 5 MB). Devuelve el adjunto creado.",
+    inputSchema: { type: "object", properties: { taskId: str("Id de la tarea"), filename: str("Nombre del archivo, con extensión"), mimeType: opt("Tipo MIME, por ejemplo application/pdf"), base64: str("Contenido del archivo en base64") }, required: ["taskId", "filename", "base64"] },
+    build: (a) => ({ method: "POST", path: `/api/issues/${enc(a.taskId)}/attachments`, file: { filename: String(a.filename), mimeType: String(a.mimeType || "application/octet-stream"), base64: String(a.base64) } }),
   },
   {
     name: "ver_transcripciones",
