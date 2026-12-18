@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { apiUser } from "@/lib/session";
 import { errorResponse } from "@/lib/api";
 import { slugify, uniqueSlug } from "@/lib/presentations";
+import { presentationUrl, previewImageUrl } from "@/lib/presentationPreview";
 
 // Carpetas de presentaciones del equipo, con sus archivos (sin el contenido: eso se sirve por link).
 export async function GET() {
@@ -13,7 +14,7 @@ export async function GET() {
     const folders = await prisma.presFolder.findMany({
       where: { workspaceId: auth.user.workspaceId! },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, slug: true, active: true, projectId: true, createdAt: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, shortCode: true, title: true, size: true, active: true, tags: true, createdAt: true } } },
+      select: { id: true, name: true, slug: true, active: true, projectId: true, createdAt: true, files: { orderBy: { createdAt: "asc" }, select: { id: true, slug: true, shortCode: true, title: true, size: true, active: true, tags: true, createdAt: true, previewTitle: true, previewDescription: true, previewUpdatedAt: true } } },
     });
     // Presentaciones anteriores a los enlaces cortos: se les asigna uno al listar.
     for (const f of folders) for (const x of f.files) {
@@ -22,7 +23,10 @@ export async function GET() {
         await prisma.presFile.update({ where: { id: x.id }, data: { shortCode: x.shortCode } }).catch(() => null);
       }
     }
-    return NextResponse.json({ folders: folders.map((f) => ({ ...f, createdAt: f.createdAt.toISOString(), files: f.files.map((x) => ({ ...x, createdAt: x.createdAt.toISOString() })) })) }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ folders: folders.map((f) => ({ ...f, createdAt: f.createdAt.toISOString(), files: f.files.map((x) => {
+      const url = presentationUrl(process.env.PRESENTATIONS_HOST, f.slug, x.slug, x.shortCode);
+      return { ...x, createdAt: x.createdAt.toISOString(), url, previewImageUrl: url ? previewImageUrl(url, x.previewUpdatedAt) : null };
+    }) })) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return errorResponse(e);
   }

@@ -1053,6 +1053,10 @@ model PresFolder {
 }
 
 model PresFile {
+  previewTitle       String?
+  previewDescription String?
+  previewImage       Bytes?
+  previewUpdatedAt   DateTime?
   id           String   @id @default(cuid())
   slug         String
   shortCode    String?  @unique // enlace corto: /s/{shortCode} en el subdominio

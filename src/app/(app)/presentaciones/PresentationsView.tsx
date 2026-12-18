@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toaster";
 import { api } from "@/lib/client";
 import { PRES_FILE_MAX_BYTES, tagsFromString } from "@/lib/presentations";
+import { presentationUrl } from "@/lib/presentationPreview";
+import { PresentationPreviewEditor, type PreviewFields } from "@/components/PresentationPreviewEditor";
 
-type PresFile = { id: string; slug: string; shortCode: string | null; title: string; size: number; active: boolean; tags: string };
+type PresFile = PreviewFields & { id: string; slug: string; shortCode: string | null; title: string; size: number; active: boolean; tags: string };
 export type PresFolder = { id: string; name: string; slug: string; active: boolean; projectId: string | null; files: PresFile[] };
 export type ProjectOption = { id: string; name: string };
 
@@ -34,6 +36,7 @@ export default function PresentationsView({ folders, publicHost, projects, locke
   const [busy, setBusy] = useState(false);
   const [openIds, setOpenIds] = useState<string[]>(folders[0] ? [folders[0].id] : []);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [editorId, setEditorId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("");
   const [tagFilter, setTagFilter] = useState("");
@@ -62,7 +65,7 @@ export default function PresentationsView({ folders, publicHost, projects, locke
       .filter((f) => (!q && !tagFilter) || f.files.length > 0 || f.name.toLowerCase().includes(q));
   }, [folders, query, projectFilter, tagFilter]);
 
-  const linkOf = (f: PresFolder, file: PresFile) => (publicHost ? (file.shortCode ? `https://${publicHost}/s/${file.shortCode}` : `https://${publicHost}/${f.slug}/${file.slug}`) : "");
+  const linkOf = (f: PresFolder, file: PresFile) => presentationUrl(publicHost, f.slug, file.slug, file.shortCode) ?? "";
 
   function toggleOpen(id: string) {
     setOpenIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -256,6 +259,7 @@ export default function PresentationsView({ folders, publicHost, projects, locke
                             {link && !off && <a href={link} target="_blank" rel="noreferrer" className="font-semibold text-rust hover:underline">Abrir</a>}
                             {link && !off && <button className="text-ink-soft hover:text-ink" onClick={() => copy(link)}>Copiar link</button>}
                             {link && !off && <button className="text-ink-soft hover:text-ink" aria-expanded={previewing} onClick={() => setPreviewId(previewing ? null : file.id)}>{previewing ? "Ocultar vista previa" : "Vista previa"}</button>}
+                            <button className="text-ink-soft hover:text-ink" aria-expanded={editorId === file.id} onClick={() => setEditorId(editorId === file.id ? null : file.id)}>Configurar vista al compartir</button>
                             <button className="text-ink-soft hover:text-ink" disabled={!f.active} onClick={() => patch(`/api/presentations/files/${file.id}`, { active: !file.active }, file.active ? "Link desactivado" : "Link activado")}>{file.active ? "Desactivar link" : "Activar link"}</button>
                             <label className="cursor-pointer text-ink-soft hover:text-ink">
                               Reemplazar
@@ -264,6 +268,7 @@ export default function PresentationsView({ folders, publicHost, projects, locke
                             <button className="text-ink-faint hover:text-danger" onClick={() => removeFile(file)}>Borrar</button>
                           </div>
                           {previewing && link && !off && <iframe title={`Vista previa de ${file.title}`} src={link} sandbox="allow-scripts allow-popups" className="h-[420px] w-full rounded-md border border-line bg-white" />}
+                          {editorId === file.id && <PresentationPreviewEditor file={file} link={link} onDone={() => { setEditorId(null); router.refresh(); }} />}
                         </div>
                       </li>
                     );

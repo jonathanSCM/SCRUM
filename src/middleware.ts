@@ -9,10 +9,10 @@ export function middleware(req: NextRequest) {
   // Subdominio de presentaciones: solo sirve /carpeta/archivo; nada del Scrum.
   if (isPresentationsHost(req.headers.get("host"), process.env.PRESENTATIONS_HOST)) {
     const short = /^\/s\/([A-Za-z0-9]{7})\/?$/.exec(pathname);
-    if (short) return NextResponse.rewrite(new URL(`/pres-s/${short[1]}`, req.url));
+    if (short) return NextResponse.rewrite(new URL(`/pres-s/${short[1]}${req.nextUrl.search}`, req.url));
     const parsed = parsePublicPath(pathname);
     if (!parsed) return new NextResponse("No encontrado", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-    return NextResponse.rewrite(new URL(`/pres-serve/${parsed.folder}/${parsed.file}`, req.url));
+    return NextResponse.rewrite(new URL(`/pres-serve/${parsed.folder}/${parsed.file}${req.nextUrl.search}`, req.url));
   }
   // La ruta interna de presentaciones no se usa desde el Scrum.
   if (pathname.startsWith("/pres-serve/") || pathname.startsWith("/pres-s/")) return new NextResponse("No encontrado", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });

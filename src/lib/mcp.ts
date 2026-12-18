@@ -61,9 +61,42 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "listar_reuniones",
-    description: "Lista las reuniones de un rango de fechas (máximo 120 días). Devuelve id, título, fecha y proyecto.",
-    inputSchema: { type: "object", properties: { from: str("Desde, AAAA-MM-DD"), to: str("Hasta, AAAA-MM-DD") }, required: ["from", "to"] },
+    description: "Lista reuniones en un rango de hasta 120 días. Usa fechas ISO 8601 con zona horaria.",
+    inputSchema: { type: "object", properties: { from: str("Inicio ISO 8601, ej. 2026-12-18T00:00:00Z"), to: str("Fin ISO 8601") }, required: ["from", "to"] },
     build: (a) => ({ method: "GET", path: `/api/meetings?from=${enc(a.from)}&to=${enc(a.to)}` }),
+  },
+  {
+    name: "ver_reunion", description: "Consulta una reunión, sus invitados y el enlace de videollamada.",
+    inputSchema: { type: "object", properties: { meetingId: str("Id de la reunión") }, required: ["meetingId"] },
+    build: (a) => ({ method: "GET", path: `/api/meetings/${enc(a.meetingId)}` }),
+  },
+  {
+    name: "agendar_reunion", description: "Agenda una reunión en SCRUM. El enlace de videollamada es opcional. Para invitar a todo el equipo se requiere ser líder.",
+    inputSchema: { type: "object", properties: {
+      title: str("Título"), startsAt: str("Fecha y hora ISO 8601 en UTC"), durationMin: { type: "integer", minimum: 5, maximum: 720 },
+      meetUrl: opt("Enlace de videollamada"), description: opt("Descripción"), projectId: opt("Id del proyecto"),
+      everyone: { type: "boolean", description: "Invitar a todo el equipo" },
+      userIds: { type: "array", items: { type: "string" }, description: "Invitados si everyone es false" },
+      announce: { type: "boolean", description: "Publicar aviso" },
+      tz: opt("Zona IANA para recurrencia"),
+      repeat: { type: "object", properties: { freq: { type: "string", enum: ["DAILY", "WEEKLY", "MONTHLY"] }, interval: { type: "integer" }, weekdays: { type: "array", items: { type: "integer" } }, until: { type: "string" }, count: { type: "integer" } }, required: ["freq"] },
+    }, required: ["title", "startsAt"] },
+    build: (a) => ({ method: "POST", path: "/api/meetings", body: pick(a, ["title", "startsAt", "durationMin", "meetUrl", "description", "projectId", "everyone", "userIds", "announce", "tz", "repeat"]) }),
+  },
+  {
+    name: "actualizar_reunion", description: "Modifica o reprograma una reunión existente.",
+    inputSchema: { type: "object", properties: {
+      meetingId: str("Id de la reunión"), title: opt("Título"), startsAt: opt("Fecha ISO 8601 en UTC"),
+      durationMin: { type: "integer", minimum: 5, maximum: 720 }, meetUrl: opt("Enlace de videollamada"),
+      description: opt("Descripción"), projectId: { type: ["string", "null"] }, everyone: { type: "boolean" },
+      userIds: { type: "array", items: { type: "string" } }, scope: { type: "string", enum: ["one", "following", "all"] }, tz: opt("Zona IANA"),
+    }, required: ["meetingId"] },
+    build: (a) => ({ method: "PATCH", path: `/api/meetings/${enc(a.meetingId)}`, body: pick(a, ["title", "startsAt", "durationMin", "meetUrl", "description", "projectId", "everyone", "userIds", "scope", "tz"]) }),
+  },
+  {
+    name: "cancelar_reunion", description: "Cancela una reunión o una parte de una serie recurrente.",
+    inputSchema: { type: "object", properties: { meetingId: str("Id de la reunión"), scope: { type: "string", enum: ["one", "following", "all"] } }, required: ["meetingId"] },
+    build: (a) => ({ method: "PATCH", path: `/api/meetings/${enc(a.meetingId)}`, body: { canceled: true, ...pick(a, ["scope"]) } }),
   },
   {
     name: "listar_recursos",
@@ -79,9 +112,39 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "listar_presentaciones",
-    description: "Todas las carpetas de presentaciones (con su proyecto vinculado, si tiene) y sus archivos, con el enlace público de cada uno.",
+    description: "Lista carpetas, proyectos y presentaciones con sus enlaces públicos si PRESENTATIONS_HOST está configurado.",
     inputSchema: { type: "object", properties: {} },
     build: () => ({ method: "GET", path: "/api/presentations" }),
+  },
+  {
+    name: "ver_presentacion", description: "Consulta los datos y el enlace público de una presentación.",
+    inputSchema: { type: "object", properties: { fileId: str("Id de la presentación") }, required: ["fileId"] },
+    build: (a) => ({ method: "GET", path: `/api/presentations/files/${enc(a.fileId)}` }),
+  },
+  {
+    name: "crear_carpeta_presentaciones", description: "Crea una carpeta de presentaciones vinculada opcionalmente a un proyecto.",
+    inputSchema: { type: "object", properties: { name: str("Nombre"), projectId: opt("Id del proyecto") }, required: ["name"] },
+    build: (a) => ({ method: "POST", path: "/api/presentations", body: pick(a, ["name", "projectId"]) }),
+  },
+  {
+    name: "publicar_presentacion", description: "Publica un HTML en una carpeta. Máximo 10 MB por archivo y 50 MB por carpeta. Devuelve el enlace público.",
+    inputSchema: { type: "object", properties: { folderId: str("Id de carpeta"), filename: str("Nombre .html"), base64: str("HTML codificado en base64") }, required: ["folderId", "filename", "base64"] },
+    build: (a) => ({ method: "POST", path: `/api/presentations/folders/${enc(a.folderId)}/files`, file: { filename: String(a.filename), mimeType: "text/html", base64: String(a.base64) } }),
+  },
+  {
+    name: "reemplazar_presentacion", description: "Reemplaza el HTML conservando el enlace público.",
+    inputSchema: { type: "object", properties: { fileId: str("Id de presentación"), filename: str("Nombre .html"), base64: str("HTML en base64") }, required: ["fileId", "filename", "base64"] },
+    build: (a) => ({ method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/replace`, file: { filename: String(a.filename), mimeType: "text/html", base64: String(a.base64) } }),
+  },
+  {
+    name: "configurar_presentacion", description: "Configura etiquetas, estado y textos de la vista previa al compartir.",
+    inputSchema: { type: "object", properties: { fileId: str("Id de presentación"), active: { type: "boolean" }, tags: { type: "array", items: { type: "string" } }, previewTitle: { type: ["string", "null"] }, previewDescription: { type: ["string", "null"] }, resetPreviewImage: { type: "boolean" } }, required: ["fileId"] },
+    build: (a) => ({ method: "PATCH", path: `/api/presentations/files/${enc(a.fileId)}`, body: pick(a, ["active", "tags", "previewTitle", "previewDescription", "resetPreviewImage"]) }),
+  },
+  {
+    name: "subir_imagen_vista_previa", description: "Configura la imagen social de una presentación. PNG, JPG o WebP de hasta 5 MB.",
+    inputSchema: { type: "object", properties: { fileId: str("Id de presentación"), filename: str("Nombre de imagen"), base64: str("Imagen en base64") }, required: ["fileId", "filename", "base64"] },
+    build: (a) => ({ method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/preview`, file: { filename: String(a.filename), mimeType: "application/octet-stream", base64: String(a.base64) } }),
   },
   {
     name: "adjuntar_enlace",
