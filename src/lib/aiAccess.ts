@@ -39,6 +39,7 @@ const RULES: Array<{ method: string; path: RegExp }> = [
   { method: "PUT", path: new RegExp(`^/api/issues/${ID}/involved$`) },
   // Presentaciones: reemplazar el HTML, imagen y textos de vista previa. Activar o desactivar un link
   // no se permite con token (lo valida la propia ruta PATCH). Nunca borrar.
+  { method: "GET", path: new RegExp(`^/api/presentations/files/${ID}$`) },
   { method: "POST", path: new RegExp(`^/api/presentations/files/${ID}/replace$`) },
   { method: "POST", path: new RegExp(`^/api/presentations/files/${ID}/preview$`) },
   { method: "PATCH", path: new RegExp(`^/api/presentations/files/${ID}$`) },
