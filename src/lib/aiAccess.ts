@@ -35,6 +35,8 @@ const RULES: Array<{ method: string; path: RegExp }> = [
   // Editar
   { method: "PATCH", path: new RegExp(`^/api/projects/${ID}$`) },
   { method: "PATCH", path: new RegExp(`^/api/issues/${ID}$`) },
+  // Involucrados de un ticket (reemplaza la lista; solo personas del proyecto).
+  { method: "PUT", path: new RegExp(`^/api/issues/${ID}/involved$`) },
   { method: "PATCH", path: new RegExp(`^/api/notes/${ID}$`) },
 ];
 

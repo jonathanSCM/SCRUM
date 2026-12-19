@@ -2,7 +2,7 @@
 // así que los permisos son los de esa ruta (y los de la lista cerrada de tokens IA). Nada nuevo se abre.
 
 export type ToolCall = {
-  method: "GET" | "POST" | "PATCH";
+  method: "GET" | "POST" | "PATCH" | "PUT";
   path: string;
   body?: Record<string, unknown>;
   // Archivo a subir (multipart, campo "file"): el contenido llega en base64.
@@ -32,20 +32,20 @@ export const TOOLS: ToolDef[] = [
     description: "Crea un ticket en un proyecto.",
     inputSchema: {
       type: "object",
-      properties: { projectId: str("Id del proyecto"), title: str("Título"), description: opt("Descripción"), issueType: enumOf(TYPE, "Tipo"), status: enumOf(STATUS, "Estado"), priority: enumOf(PRIO, "Prioridad"), storyPoints: { type: "number", description: "Puntos (opcional)" } },
+      properties: { projectId: str("Id del proyecto"), title: str("Título"), description: opt("Descripción"), issueType: enumOf(TYPE, "Tipo"), status: enumOf(STATUS, "Estado"), priority: enumOf(PRIO, "Prioridad"), storyPoints: { type: "number", description: "Puntos (opcional)" }, assigneeUserId: opt("Id del encargado (de listar_personas)"), epicId: opt("Id de la épica a la que pertenece (de ver_proyecto)"), parentId: opt("Id de la historia padre (de ver_proyecto)") },
       required: ["projectId", "title"],
     },
-    build: (a) => ({ method: "POST", path: `/api/projects/${enc(a.projectId)}/issues`, body: pick(a, ["title", "description", "issueType", "status", "priority", "storyPoints"]) }),
+    build: (a) => ({ method: "POST", path: `/api/projects/${enc(a.projectId)}/issues`, body: pick(a, ["title", "description", "issueType", "status", "priority", "storyPoints", "assigneeUserId", "epicId", "parentId"]) }),
   },
   {
     name: "actualizar_ticket",
     description: "Cambia campos de un ticket (título, descripción, tipo, prioridad, puntos).",
     inputSchema: {
       type: "object",
-      properties: { issueId: str("Id del ticket"), title: opt("Título"), description: opt("Descripción"), issueType: enumOf(TYPE, "Tipo"), priority: enumOf(PRIO, "Prioridad"), storyPoints: { type: "number" } },
+      properties: { issueId: str("Id del ticket"), title: opt("Título"), description: opt("Descripción"), issueType: enumOf(TYPE, "Tipo"), priority: enumOf(PRIO, "Prioridad"), storyPoints: { type: "number" }, assigneeUserId: opt("Id del encargado (de listar_personas); vacío para quitarlo"), epicId: opt("Id de la épica; vacío para quitarla"), parentId: opt("Id de la historia padre; vacío para quitarla") },
       required: ["issueId"],
     },
-    build: (a) => ({ method: "PATCH", path: `/api/issues/${enc(a.issueId)}`, body: pick(a, ["title", "description", "issueType", "priority", "storyPoints"]) }),
+    build: (a) => ({ method: "PATCH", path: `/api/issues/${enc(a.issueId)}`, body: pick(a, ["title", "description", "issueType", "priority", "storyPoints", "assigneeUserId", "epicId", "parentId"]) }),
   },
   {
     name: "mover_ticket",
@@ -157,6 +157,24 @@ export const TOOLS: ToolDef[] = [
     description: "Sube un archivo a una tarea. El contenido va en base64 (máximo 5 MB). Devuelve el adjunto creado.",
     inputSchema: { type: "object", properties: { taskId: str("Id de la tarea"), filename: str("Nombre del archivo, con extensión"), mimeType: opt("Tipo MIME, por ejemplo application/pdf"), base64: str("Contenido del archivo en base64") }, required: ["taskId", "filename", "base64"] },
     build: (a) => ({ method: "POST", path: `/api/issues/${enc(a.taskId)}/attachments`, file: { filename: String(a.filename), mimeType: String(a.mimeType || "application/octet-stream"), base64: String(a.base64) } }),
+  },
+  {
+    name: "crear_epica",
+    description: "Crea una épica en un proyecto. Las historias y tareas se agrupan después con epicId.",
+    inputSchema: { type: "object", properties: { projectId: str("Id del proyecto"), title: str("Título de la épica"), description: opt("Descripción"), priority: enumOf(PRIO, "Prioridad"), assigneeUserId: opt("Id del encargado (de listar_personas)") }, required: ["projectId", "title"] },
+    build: (a) => ({ method: "POST", path: `/api/projects/${enc(a.projectId)}/issues`, body: { issueType: "EPIC", ...pick(a, ["title", "description", "priority", "assigneeUserId"]) } }),
+  },
+  {
+    name: "asignar_involucrados",
+    description: "Reemplaza la lista de involucrados de un ticket (además del encargado). Solo cuenta a personas del proyecto.",
+    inputSchema: { type: "object", properties: { issueId: str("Id del ticket"), userIds: { type: "array", items: { type: "string" }, description: "Ids de las personas (de listar_personas)" } }, required: ["issueId", "userIds"] },
+    build: (a) => ({ method: "PUT", path: `/api/issues/${enc(a.issueId)}/involved`, body: { userIds: Array.isArray(a.userIds) ? a.userIds : [] } }),
+  },
+  {
+    name: "listar_personas",
+    description: "Personas del equipo con su id, nombre y correo. Usa esos ids para asignar encargados e involucrados.",
+    inputSchema: { type: "object", properties: {} },
+    build: () => ({ method: "GET", path: "/api/ai/users" }),
   },
   {
     name: "ver_transcripciones",

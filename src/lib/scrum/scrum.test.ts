@@ -468,7 +468,7 @@ describe("token IA", () => {
       ["POST", "/api/projects"], ["PATCH", "/api/projects/abc123"], ["POST", "/api/projects/abc123/issues"], ["POST", "/api/projects/abc123/sprints"],
       ["PATCH", "/api/issues/abc123"], ["POST", "/api/issues/abc123/comments"], ["POST", "/api/projects/abc123/notes"], ["GET", "/api/issues/by-key/SAI-2"],
       ["GET", "/api/meetings"], ["GET", "/api/meetings/abc123"], ["GET", "/api/meetings/abc123/recordings"],
-      ["GET", "/api/attachments/abc123"], ["GET", "/api/projects/abc123/resources"], ["POST", "/api/issues/abc123/attachments"], ["POST", "/api/projects/abc123/resources"], ["GET", "/api/resources/abc123"], ["GET", "/api/resources/abc123/file"], ["GET", "/api/presentations"],
+      ["GET", "/api/attachments/abc123"], ["GET", "/api/projects/abc123/resources"], ["POST", "/api/issues/abc123/attachments"], ["POST", "/api/projects/abc123/resources"], ["PUT", "/api/issues/abc123/involved"], ["GET", "/api/resources/abc123"], ["GET", "/api/resources/abc123/file"], ["GET", "/api/presentations"],
     ];
     for (const [m, p] of ok) expect(isAllowedForToken(m, p), `${m} ${p}`).toBe(true);
     const no: Array<[string, string]> = [
