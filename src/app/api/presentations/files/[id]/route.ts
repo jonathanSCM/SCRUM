@@ -36,6 +36,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     resetPreviewImage: z.boolean().optional(),
   }).refine((v) => Object.values(v).some((x) => x !== undefined)), await readJson(req));
   if ("error" in parsed) return parsed.error;
+  // Con token IA no se puede activar ni desactivar un link (solo la sesión del navegador).
+  const viaToken = /^bearer\s/i.test(req.headers.get("authorization") ?? "");
+  if (viaToken && parsed.data.active !== undefined) return NextResponse.json({ error: "Activar o desactivar un link solo se puede desde el Scrum." }, { status: 403 });
   try {
     const data = {
       ...(parsed.data.active !== undefined ? { active: parsed.data.active } : {}),
