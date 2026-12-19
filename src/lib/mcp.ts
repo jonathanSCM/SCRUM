@@ -133,8 +133,10 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "reemplazar_presentacion", description: "Reemplaza el HTML conservando el enlace público.",
-    inputSchema: { type: "object", properties: { fileId: str("Id de presentación"), filename: str("Nombre .html"), base64: str("HTML en base64") }, required: ["fileId", "filename", "base64"] },
-    build: (a) => ({ method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/replace`, file: { filename: String(a.filename), mimeType: "text/html", base64: String(a.base64) } }),
+    inputSchema: { type: "object", properties: { fileId: str("Id de presentación"), attachmentId: str("Id de un adjunto de tarea con el HTML (recomendado para archivos grandes)"), filename: str("Nombre .html"), base64: str("HTML en base64, solo si no usas attachmentId") }, required: ["fileId"] },
+    build: (a) => a.attachmentId
+      ? { method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/replace`, body: { attachmentId: String(a.attachmentId) } }
+      : { method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/replace`, file: { filename: String(a.filename), mimeType: "text/html", base64: String(a.base64) } },
   },
   {
     name: "configurar_presentacion", description: "Configura etiquetas, estado y textos de la vista previa al compartir.",
@@ -143,8 +145,10 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "subir_imagen_vista_previa", description: "Configura la imagen social de una presentación. PNG, JPG o WebP de hasta 5 MB.",
-    inputSchema: { type: "object", properties: { fileId: str("Id de presentación"), filename: str("Nombre de imagen"), base64: str("Imagen en base64") }, required: ["fileId", "filename", "base64"] },
-    build: (a) => ({ method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/preview`, file: { filename: String(a.filename), mimeType: "application/octet-stream", base64: String(a.base64) } }),
+    inputSchema: { type: "object", properties: { fileId: str("Id de presentación"), attachmentId: str("Id de un adjunto de tarea con la imagen"), filename: str("Nombre de imagen"), base64: str("Imagen en base64, solo si no usas attachmentId") }, required: ["fileId"] },
+    build: (a) => a.attachmentId
+      ? { method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/preview`, body: { attachmentId: String(a.attachmentId) } }
+      : { method: "POST", path: `/api/presentations/files/${enc(a.fileId)}/preview`, file: { filename: String(a.filename), mimeType: "application/octet-stream", base64: String(a.base64) } },
   },
   {
     name: "adjuntar_enlace",
