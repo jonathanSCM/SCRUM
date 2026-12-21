@@ -314,6 +314,28 @@ model Comment {
   @@index([taskId, createdAt])
 }
 
+// Subida por partes: el archivo se arma con sus trozos y luego se convierte en Attachment.
+model PendingUpload {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  taskId      String
+  filename    String
+  mimeType    String
+  size        Int
+  createdAt   DateTime @default(now())
+  chunks      PendingUploadChunk[]
+}
+
+model PendingUploadChunk {
+  uploadId String
+  upload   PendingUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  index    Int
+  data     Bytes
+
+  @@id([uploadId, index])
+}
+
 model Attachment {
   id        String   @id @default(cuid())
   filename  String

@@ -157,6 +157,24 @@ export const TOOLS: ToolDef[] = [
     build: (a) => ({ method: "POST", path: `/api/projects/${enc(a.projectId)}/resources`, body: { url: a.url, title: a.title || undefined, taskId: a.taskId } }),
   },
   {
+    name: "iniciar_subida_archivo",
+    description: "Paso 1 de una subida grande (hasta 50 MB): indica tarea, nombre y tamaño en bytes. Devuelve uploadId y el tamaño de cada parte (256 KB). Luego llama a subir_parte_archivo por cada parte y a completar_subida_archivo.",
+    inputSchema: { type: "object", properties: { taskId: str("Id de la tarea"), filename: str("Nombre con extensión"), mimeType: opt("Tipo MIME"), size: { type: "integer", description: "Tamaño del archivo en bytes" } }, required: ["taskId", "filename", "size"] },
+    build: (a) => ({ method: "POST", path: `/api/issues/${enc(a.taskId)}/uploads`, body: { filename: String(a.filename), mimeType: a.mimeType ? String(a.mimeType) : undefined, size: Number(a.size) } }),
+  },
+  {
+    name: "subir_parte_archivo",
+    description: "Paso 2: envía una parte de 256 KB (en base64). index empieza en 0. La última parte puede ser más chica. Reenviar una parte la reemplaza.",
+    inputSchema: { type: "object", properties: { uploadId: str("uploadId de iniciar_subida_archivo"), index: { type: "integer", description: "Número de parte, desde 0" }, base64: str("Contenido de la parte en base64") }, required: ["uploadId", "index", "base64"] },
+    build: (a) => ({ method: "PUT", path: `/api/uploads/${enc(a.uploadId)}/chunks/${Number(a.index)}`, body: { base64: String(a.base64) } }),
+  },
+  {
+    name: "completar_subida_archivo",
+    description: "Paso 3: junta las partes y crea el adjunto en la tarea. Devuelve el adjunto creado.",
+    inputSchema: { type: "object", properties: { uploadId: str("uploadId de iniciar_subida_archivo") }, required: ["uploadId"] },
+    build: (a) => ({ method: "POST", path: `/api/uploads/${enc(a.uploadId)}/complete` }),
+  },
+  {
     name: "adjuntar_archivo",
     description: "Sube un archivo a una tarea. El contenido va en base64 (máximo 5 MB). Devuelve el adjunto creado.",
     inputSchema: { type: "object", properties: { taskId: str("Id de la tarea"), filename: str("Nombre del archivo, con extensión"), mimeType: opt("Tipo MIME, por ejemplo application/pdf"), base64: str("Contenido del archivo en base64") }, required: ["taskId", "filename", "base64"] },
