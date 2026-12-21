@@ -5,6 +5,7 @@ import { api } from "@/lib/client";
 import { timeAgo } from "@/lib/ui";
 import { useToast } from "@/components/ui/Toaster";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { TOOLS } from "@/lib/mcp";
 
 type Connection = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
 
@@ -14,6 +15,7 @@ export default function McpConnectionsCard() {
   const confirm = useConfirm();
   const [origin, setOrigin] = useState("");
   const [items, setItems] = useState<Connection[] | null>(null);
+  const [showTools, setShowTools] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
 
   async function load() {
@@ -50,6 +52,28 @@ export default function McpConnectionsCard() {
           <li>Si el asistente pide <span className="font-semibold">OAuth</span>, elígelo: se abrirá una ventana para iniciar sesión en SCRUM y aprobar el acceso.</li>
           <li>Si el asistente pide un <span className="font-semibold">token</span>, usa uno de «Tokens de IA» (más abajo en Ajustes).</li>
         </ol>
+      </div>
+
+      <div className="space-y-2 rounded-md border border-line bg-card-2 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-semibold text-ink">Herramientas disponibles ({TOOLS.length})</p>
+          <button className="btn-ghost btn-sm ml-auto" onClick={() => setShowTools((v) => !v)} aria-expanded={showTools}>
+            {showTools ? "Ocultar" : "Ver herramientas"}
+          </button>
+        </div>
+        {showTools && (
+          <>
+            <p className="text-xs text-ink-faint">Lo que puede hacer el asistente. Cada una usa tus mismos permisos; ninguna borra proyectos, sprints ni tokens.</p>
+            <ul className="divide-y divide-line">
+              {TOOLS.map((t) => (
+                <li key={t.name} className="py-2">
+                  <code className="font-mono text-xs font-semibold text-ink">{t.name}</code>
+                  <p className="text-sm text-ink-soft">{t.description}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
 
       <div className="space-y-2">
