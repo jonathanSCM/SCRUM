@@ -92,6 +92,13 @@ El panel interno ya no hace falta: se puede apagar en Coolify cuando quieras (no
 - Los resúmenes los envía el propio servidor **cada minuto** (`src/instrumentation-node.ts`; se apaga con `DISABLE_NOTIF_TIMER=1`). Opcional, como respaldo: una tarea programada de Coolify cada minuto con `POST /api/cron/notifications` y la cabecera `Authorization: Bearer $CRON_SECRET` (define `CRON_SECRET`).
 - Esquema: tablas nuevas `Notification`, `NotifPrefs` y `ProjectFeedItem`, y la columna `Project.feedDigestMinutes` (`db push` sin tocar datos). Backup de PostgreSQL antes de desplegar.
 
+## Avisos: vista previa y grupos (SCP-82) y visto en los tickets (SCP-84)
+- La **campana** abre una vista previa de los últimos avisos (en el teléfono va directo a la bandeja). Los del mismo ticket o chat van juntos y cada uno, o el grupo entero, se marca como leído sin abrirlo.
+- Ajustes > Notificaciones suma **Todo al instante (sin resumen)**. El valor por defecto no cambia (resumen cada 30 min).
+- Avisos que antes no llegaban: ticket nuevo a quien lidera el proyecto y a los responsables de su historia o épica (va en el resumen), y asignar o mover varios tickets a la vez (un aviso por persona).
+- **Visto por** en cada ticket y comentario. Se registra desde este despliegue: lo anterior aparece sin dato. Lo que lee un token IA no cuenta como visto.
+- Esquema: tabla nueva `TaskView` (`db push` sin tocar datos). Sin variables de entorno nuevas. Backup de PostgreSQL antes de desplegar.
+
 ## Reuniones, calendario y extensión de Meet
 
 - **Antes de desplegar:** respaldo de PostgreSQL. Se agregan tablas (`Meeting`, `MeetingAttendee`, `MeetingRecording`, `AudioPart`, `DraftIssue`, `ChatChannelMember`…) y columnas (`User.country`, `User.timezone`, `ApiToken.scope`, claves de OpenAI en `Workspace`).

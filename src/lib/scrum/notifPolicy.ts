@@ -35,7 +35,8 @@ export const CATEGORY_LABEL: Record<Exclude<Category, "always">, string> = {
   sprints: "Sprints y cambios del proyecto",
 };
 
-export const DIGEST_OPTIONS = [0, 15, 30, 60, 120] as const; // 0 = solo en la bandeja, sin resumen
+export const EVERYTHING_INSTANT = -1; // sin resumen: cada aviso llega en el momento (salvo lo silenciado y las horas de silencio)
+export const DIGEST_OPTIONS = [EVERYTHING_INSTANT, 15, 30, 60, 120, 0] as const; // 0 = solo en la bandeja, sin resumen
 export const DEFAULT_DIGEST_MINUTES = 30;
 export const ASSIGN_BATCH_MINUTES = 2;
 
@@ -97,7 +98,7 @@ export function planDelivery(kind: NoticeKind, now: Date, prefs: Prefs, ctx: { r
   const meta = KIND_META[kind];
   if (meta.category !== "always" && prefs.muted.includes(meta.category)) return { tier: "silent" };
   const quiet = isQuiet(now, prefs) && kind !== "URGENT";
-  if (meta.tier === "instant") {
+  if (meta.tier === "instant" || prefs.digestMinutes === EVERYTHING_INSTANT) {
     // Varias asignaciones seguidas: la primera avisa ya; las siguientes se juntan en un solo aviso.
     if (kind === "ASSIGNED" && ctx.recentAssigned >= 1) {
       const t = new Date(now.getTime() + ASSIGN_BATCH_MINUTES * 60_000);

@@ -9,6 +9,7 @@ import { formatIssueKey } from "@/lib/scrum/issueKey";
 import { parseChecklist } from "@/lib/scrum/checklist";
 import { parseStringList } from "@/lib/scrum/ready";
 import { parseLabels } from "@/lib/scrum/labels";
+import { seenSince, viewersOf } from "@/lib/taskViews";
 
 // Todo lo que necesita el panel lateral de un ticket en una sola llamada: el
 // ticket, sus comentarios, adjuntos (sin el contenido), actividad, y las
@@ -22,7 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
     const issue = await findIssueByKey(key, auth.user.workspaceId!);
     if (!issue || !(await workspaceOfResource("issue", issue.id, auth.user.id))) return notFound("Ticket no encontrado"); // un grupo privado ajeno no existe
 
-    const [project, comments, attachments, history, members, sprints, epics, stories, involvedRows] = await Promise.all([
+    const [project, comments, attachments, history, members, sprints, epics, stories, involvedRows, viewers, viewsSince] = await Promise.all([
       prisma.project.findUnique({ where: { id: issue.projectId }, select: { id: true, key: true, name: true, readyItems: true } }),
       prisma.comment.findMany({
         where: { taskId: issue.id },
@@ -52,6 +53,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
         select: { id: true, number: true, title: true },
       }),
       prisma.taskInvolved.findMany({ where: { taskId: issue.id }, select: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
+      viewersOf(issue.id, auth.user.workspaceId!),
+      seenSince(),
     ]);
 
     const children =
@@ -81,6 +84,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
       issue: { ...issue, labels: parseLabels(issue.labels), readyDone: parseStringList(issue.readyDone), readyExtra: parseStringList(issue.readyExtra), readyOff: parseStringList(issue.readyOff), checklist: checklist.map((c) => (c.ticket && !linkedById.has(c.ticket) ? { ...c, ticket: undefined } : c)) },
       project,
       involved: involvedRows.map((r) => r.user),
+      viewers,
+      viewsSince,
       comments,
       attachments,
       history,

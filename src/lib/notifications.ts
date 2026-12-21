@@ -86,7 +86,7 @@ export async function flushNotifications(now: Date = new Date()): Promise<{ user
       const msg = digestMessage(rows.map((r) => ({ kind: r.kind as NoticeKind, title: r.title, count: r.count })));
       const only = rows.length === 1 ? rows[0] : null;
       const urgent = rows.some((r) => KIND_META[r.kind as NoticeKind]?.tier === "instant");
-      await sendPush([userId], { title: msg.title, body: only && only.body ? only.body : msg.body, url: only?.url ?? "/notifications", tag: "resumen", priority: urgent ? "high" : "default" });
+      await sendPush([userId], { title: msg.title, body: only && only.body ? only.body : msg.body, url: only?.url ?? "/notifications", tag: `resumen-${now.getTime()}`, priority: urgent ? "high" : "default" });
       users++;
       items += claimed.count;
     }

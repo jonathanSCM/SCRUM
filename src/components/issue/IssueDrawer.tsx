@@ -24,6 +24,7 @@ import Avatar from "@/components/ui/Avatar";
 import Markdown from "@/components/ui/Markdown";
 import MentionTextarea from "@/components/ui/MentionTextarea";
 import { isOverdue, type ChecklistItem } from "@/lib/scrum/checklist";
+import { commentSeenBy, namesText, notOpenedBy, olderThanTracking, type Viewer } from "@/lib/scrum/seen";
 import { CommentIcon, PaperclipIcon, TrashIcon, XIcon, TypeIcon, PriorityIcon } from "@/components/ui/Icons";
 import { StatusLozenge } from "@/components/ui/Lozenge";
 import { useToast } from "@/components/ui/Toaster";
@@ -74,6 +75,8 @@ type Payload = {
   history: HistoryRow[];
   children: Child[];
   involved: UserRef[];
+  viewers: Viewer[]; // quién abrió el ticket y cuándo fue la última vez
+  viewsSince: string | null; // desde cuándo se registran las visitas
   checklistTickets: Record<string, { key: string; title: string; status: IssueStatus }>; // subtareas que ya son tickets
   origin: { key: string; title: string } | null; // si este ticket nació de una subtarea de otro
   options: { members: UserRef[]; sprints: SprintOption[]; epics: EpicOption[]; stories: Array<{ id: string; number: number | null; title: string }>; readyItems: string[] };
@@ -174,6 +177,26 @@ function DrawerBody({
   }, [load]);
 
   const issue = data?.issue;
+
+  // Anota que esta persona vio el ticket: al abrirlo y cuando aparecen comentarios nuevos, solo con la pestaña a la vista.
+  const issueId = issue?.id;
+  const commentCount = data?.comments.length;
+  useEffect(() => {
+    if (!issueId) return;
+    let done = false;
+    async function markSeen() {
+      if (done || document.visibilityState !== "visible") return;
+      done = true;
+      const res = await api<{ viewers: Viewer[] }>(`/api/issues/${issueId}/seen`, "POST");
+      if (res.ok) setData((cur) => (cur && cur.issue.id === issueId ? { ...cur, viewers: res.data.viewers, viewsSince: cur.viewsSince ?? new Date().toISOString() } : cur));
+    }
+    void markSeen();
+    document.addEventListener("visibilitychange", markSeen);
+    return () => {
+      done = true;
+      document.removeEventListener("visibilitychange", markSeen);
+    };
+  }, [issueId, commentCount]);
 
   async function patch(partial: Record<string, unknown>) {
     if (!issue) return;
@@ -340,7 +363,7 @@ function DrawerBody({
               ))}
             </div>
             {tab === "comments" ? (
-              <Comments people={data.options.members} issueId={issue.id} items={data.comments} currentUserId={currentUserId} currentUserRole={currentUserRole} onChange={() => { load(); router.refresh(); }} />
+              <Comments people={data.options.members} issueId={issue.id} items={data.comments} viewers={data.viewers} viewsSince={data.viewsSince} currentUserId={currentUserId} currentUserRole={currentUserRole} onChange={() => { load(); router.refresh(); }} />
             ) : (
               <Activity items={data.history} />
             )}
@@ -406,6 +429,10 @@ function DrawerBody({
               <Avatar name={issue.reporter?.name} userId={issue.reporter?.id} size={22} />
               {issue.reporter?.name ?? "—"}
             </div>
+          </Field>
+
+          <Field label="Visto por">
+            <SeenBy viewers={data.viewers} expected={[issue.assignee, ...data.involved]} createdAt={issue.createdAt} since={data.viewsSince} currentUserId={currentUserId} />
           </Field>
 
           <Field label="Prioridad">
@@ -943,6 +970,8 @@ function Comments({
   people,
   issueId,
   items,
+  viewers,
+  viewsSince,
   currentUserId,
   currentUserRole,
   onChange,
@@ -950,6 +979,8 @@ function Comments({
   people: UserRef[];
   issueId: string;
   items: Comment[];
+  viewers: Viewer[];
+  viewsSince: string | null;
   currentUserId: string;
   currentUserRole: string;
   onChange: () => void;
@@ -1011,6 +1042,7 @@ function Comments({
       <ul className="space-y-3">
         {items.map((c) => {
           const mine = c.author?.id === currentUserId || currentUserRole === "LEAD";
+          const seen = commentSeenBy(c, viewers, currentUserId);
           return (
             <li key={c.id} className="flex gap-3">
               <Avatar name={c.author?.name} userId={c.author?.id} size={28} />
@@ -1030,6 +1062,11 @@ function Comments({
                 ) : (
                   <Markdown text={c.body} className="mt-0.5 text-sm text-ink-soft" />
                 )}
+                {seen.length > 0 ? (
+                  <p className="mt-1 text-[11px] text-ink-faint" title={seen.map((v) => v.name).join(", ")}>✓ Visto por {namesText(seen)}</p>
+                ) : c.author?.id === currentUserId && !olderThanTracking(c.createdAt, viewsSince) ? (
+                  <p className="mt-1 text-[11px] text-ink-faint">Nadie más lo ha visto todavía</p>
+                ) : null}
                 {mine && editingId !== c.id && (
                   <p className="mt-1 flex gap-3 text-[11px]">
                     <button className="text-ink-faint hover:text-ink" onClick={() => { setEditingId(c.id); setEditDraft(c.body); }}>Editar</button>
@@ -1100,6 +1137,34 @@ function QuickChild({ projectId, parentId, isEpic, epicId, onCreated }: { projec
   );
 }
 
+
+// Quién más abrió el ticket, con la hora de su última visita, y a quién de los que deberían conocerlo le falta abrirlo.
+function SeenBy({ viewers, expected, createdAt, since, currentUserId }: { viewers: Viewer[]; expected: Array<UserRef | null>; createdAt: string; since: string | null; currentUserId: string }) {
+  const others = viewers.filter((v) => v.id !== currentUserId);
+  const missing = notOpenedBy(expected, viewers, currentUserId);
+  const old = olderThanTracking(createdAt, since);
+  return (
+    <div className="space-y-1.5 text-xs">
+      {others.length === 0 && missing.length === 0 && <p className="text-ink-faint">Nadie más lo ha abierto{old ? " desde que se registran las visitas" : " todavía"}.</p>}
+      {others.length > 0 && (
+        <ul className="max-h-40 space-y-1 overflow-y-auto">
+          {others.map((v) => (
+            <li key={v.id} className="flex items-center gap-1.5 text-ink-soft" title={`Última vez: ${formatDateTime(v.lastSeenAt)}`}>
+              <Avatar name={v.name} userId={v.id} size={18} />
+              <span className="min-w-0 flex-1 truncate">{v.name}</span>
+              <span className="shrink-0 text-[11px] text-ink-faint">{timeAgo(v.lastSeenAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {missing.length > 0 && (
+        <p className="text-warn" title={missing.map((p) => p.name).join(", ")}>
+          {old && since ? `Sin abrir desde el ${formatDateTime(since)}` : "Sin abrir todavía"}: {namesText(missing)}
+        </p>
+      )}
+    </div>
+  );
+}
 
 // Varias personas involucradas en un ticket (además del responsable): reciben aviso de comentarios y menciones.
 function Involved({ issueId, people, current, onChange }: { issueId: string; people: UserRef[]; current: UserRef[]; onChange: () => void }) {
