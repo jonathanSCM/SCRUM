@@ -29,6 +29,10 @@ const RULES: Array<{ method: string; path: RegExp }> = [
   // Servidor MCP (conector de Claude): cada herramienta llama a estas mismas rutas con el token (sus permisos).
   { method: "POST", path: /^\/api\/mcp$/ },
   // Crear proyectos, sprints (sin iniciar), tickets y notas; mover; comentar
+  { method: "POST", path: /^\/api\/meetings$/ },
+  { method: "PATCH", path: new RegExp(`^/api/meetings/${ID}$`) },
+  { method: "POST", path: /^\/api\/presentations$/ },
+  { method: "POST", path: new RegExp(`^/api/presentations/folders/${ID}/files$`) },
   { method: "POST", path: /^\/api\/ai\/import$/ },
   { method: "POST", path: /^\/api\/ai\/changes$/ },
   { method: "POST", path: /^\/api\/projects$/ },
