@@ -5,7 +5,7 @@ import { api } from "@/lib/client";
 import { useToast } from "@/components/ui/Toaster";
 import { CATEGORY_LABEL, DIGEST_OPTIONS, type Prefs } from "@/lib/scrum/notifPolicy";
 
-const DIGEST_LABEL: Record<number, string> = { 0: "Sin resumen (solo en la bandeja)", 15: "Cada 15 minutos", 30: "Cada 30 minutos (recomendado)", 60: "Cada hora", 120: "Cada 2 horas" };
+const DIGEST_LABEL: Record<number, string> = { [-1]: "Todo al instante (sin resumen)", 0: "No avisar lo demás (solo en la bandeja)", 15: "Cada 15 minutos", 30: "Cada 30 minutos (recomendado)", 60: "Cada hora", 120: "Cada 2 horas" };
 
 // Cuándo y qué avisos recibes: lo importante al instante; lo demás junto, en un resumen.
 export default function NotifPrefsCard() {

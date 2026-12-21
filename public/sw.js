@@ -39,6 +39,8 @@ self.addEventListener("push", (event) => {
         icon: "/icons/icon-192.png",
         badge: "/icons/badge-96.png",
         tag: data.tag || undefined,
+        // Un aviso nuevo del mismo ticket o chat reemplaza al anterior: sin esto lo haría en silencio y pasaría desapercibido.
+        renotify: !!data.tag,
         data: { url: data.url || "/home" },
       }),
       badgeJob,

@@ -160,6 +160,7 @@ export async function POST(req: Request) {
         description: `**${user.name}** agregó ${createdCount} ${createdCount === 1 ? "ticket" : "tickets"}${notesCreated ? ` y ${notesCreated} ${notesCreated === 1 ? "nota" : "notas"}` : ""}.`,
         excludeUserId: user.id,
         kind: "CREATED",
+        mentionUserIds: [project.leadUserId],
         url: `${process.env.NEXTAUTH_URL ?? ""}/projects/${projectId}/backlog`,
       });
     }

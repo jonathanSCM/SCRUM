@@ -58,6 +58,7 @@ model User {
   resourcesUploaded   ProjectResource[] @relation("ResourceUploader")
   projectMemberships  ProjectMember[]   @relation("ProjectMemberUser")
   involvedIn          TaskInvolved[]    @relation("TaskInvolvedUser")
+  taskViews           TaskView[]        @relation("TaskViewUser")
   fileCardsCreated    FileCard[]        @relation("FileCardCreator")
   ntfyChannel         NtfyChannel?      @relation("NtfyChannelUser")
   notifications       Notification[]    @relation("NotificationUser")
@@ -267,6 +268,7 @@ model Task {
   attachments Attachment[]
   resources   ProjectResource[]
   involved    TaskInvolved[]
+  views       TaskView[]
 
   @@unique([projectId, number])
   @@index([projectId, sprintId])
@@ -770,6 +772,21 @@ model TaskInvolved {
   task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
   userId String
   user   User   @relation("TaskInvolvedUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+}
+
+// Quién abrió cada ticket y cuándo fue la última vez. Un comentario cuenta como visto si la persona abrió el ticket
+// después de que se publicó.
+model TaskView {
+  id          String   @id @default(cuid())
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation("TaskViewUser", fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([taskId, userId])
 }

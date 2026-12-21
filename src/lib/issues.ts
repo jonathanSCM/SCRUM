@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { logHistory } from "@/lib/history";
 import { DISCORD_COLOR } from "@/lib/discord";
 import { notifyProject } from "@/lib/notify";
+import { notifyUsers } from "@/lib/notifications";
 import { getBaseUrl } from "@/lib/baseUrl";
 import { formatIssueKey, parseIssueKey } from "@/lib/scrum/issueKey";
 import { parseStringList } from "@/lib/scrum/ready";
@@ -108,7 +109,7 @@ function issueUrl(projectId: string, key: string) {
 export type CreateIssueInput = IssuePatch & { title: string };
 
 export async function createIssue(projectId: string, input: CreateIssueInput, actor: Actor, options: { silent?: boolean } = {}): Promise<IssueWithRefs> {
-  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, key: true, name: true, leadUserId: true } });
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, key: true, name: true, leadUserId: true, workspaceId: true } });
   if (!project || !project.key) throw new IssueError("Proyecto no encontrado", 404);
 
   const issueType = input.issueType ?? "TASK";
@@ -171,7 +172,17 @@ export async function createIssue(projectId: string, input: CreateIssueInput, ac
       mentionUserIds: [created.assigneeUserId],
       url: issueUrl(projectId, key),
     });
-
+    // Los demás a quienes les importa (quien lidera el proyecto y los responsables de su historia o épica) se enteran
+    // en su resumen, tenga o no encargado. Va solo a las personas: los canales ya recibieron el aviso de arriba.
+    const others = (await movementAudience(created, project.leadUserId, actor.id)).filter((id) => id !== created.assigneeUserId);
+    await notifyUsers(others, {
+      kind: "CREATED",
+      title: `${key} creado en ${project.name}`,
+      body: `${actor.name} creó «${created.title}»`,
+      url: issueUrl(projectId, key),
+      groupKey: `created-${key}`,
+      workspaceId: project.workspaceId,
+    });
   }
 
   return created;
@@ -480,13 +491,62 @@ export async function bulkUpdateIssues(
   patch: Pick<IssuePatch, "sprintId" | "priority" | "assigneeUserId" | "status" | "epicId">,
   actor: Actor
 ): Promise<number> {
-  const found = await prisma.task.findMany({ where: { id: { in: ids }, projectId }, select: { id: true } });
+  const found = await prisma.task.findMany({ where: { id: { in: ids }, projectId }, select: { id: true, status: true, assigneeUserId: true } });
   let count = 0;
+  const changes: BulkChange[] = [];
   for (const row of found) {
-    await updateIssue(row.id, patch, actor, { silent: true });
+    const updated = await updateIssue(row.id, patch, actor, { silent: true });
+    changes.push({ before: row, after: updated });
     count++;
   }
+  await notifyBulk(projectId, changes, actor);
   return count;
+}
+
+type BulkChange = { before: { status: string; assigneeUserId: string | null }; after: IssueWithRefs };
+
+// Avisa a las personas de un cambio en lote con UN aviso por persona (no uno por ticket). NUNCA lanza.
+async function notifyBulk(projectId: string, changes: BulkChange[], actor: Actor): Promise<void> {
+  try {
+    const assigned = changes.filter((c) => c.after.assigneeUserId && c.after.assigneeUserId !== c.before.assigneeUserId && c.after.assigneeUserId !== actor.id).map((c) => c.after);
+    const moved = changes.filter((c) => c.after.issueType !== "EPIC" && c.after.status !== c.before.status).map((c) => c.after);
+    if (assigned.length === 0 && moved.length === 0) return;
+    const project = await prisma.project.findUnique({ where: { id: projectId }, select: { key: true, name: true, leadUserId: true, workspaceId: true } });
+    if (!project) return;
+
+    const keyOf = (t: IssueWithRefs) => formatIssueKey(project.key, t.number);
+    // Con un solo ticket el aviso abre ese ticket; con varios, el tablero.
+    const urlOf = (list: IssueWithRefs[]) => (list.length === 1 ? issueUrl(projectId, keyOf(list[0])) : `${getBaseUrl()}/projects/${projectId}/board`);
+    const listOf = (list: IssueWithRefs[]) => `${list.slice(0, 4).map((t) => `${keyOf(t)} ${t.title}`).join(" · ")}${list.length > 4 ? ` y ${list.length - 4} más` : ""}`;
+
+    if (assigned.length) {
+      // En un lote todos quedan con el mismo encargado.
+      await notifyUsers([assigned[0].assigneeUserId], {
+        kind: "ASSIGNED",
+        title: assigned.length === 1 ? `${keyOf(assigned[0])} asignado en ${project.name}` : `Te asignaron ${assigned.length} tickets en ${project.name}`,
+        body: `${actor.name}: ${listOf(assigned)}`,
+        url: urlOf(assigned),
+        workspaceId: project.workspaceId,
+      });
+    }
+    if (moved.length) {
+      const byPerson = new Map<string, IssueWithRefs[]>();
+      for (const t of moved) for (const id of await movementAudience(t, project.leadUserId, actor.id)) byPerson.set(id, [...(byPerson.get(id) ?? []), t]);
+      const status = moved[0].status as IssueStatus;
+      const label = STATUS_META[status]?.label ?? status;
+      for (const [id, list] of byPerson) {
+        await notifyUsers([id], {
+          kind: status === "DONE" ? "COMPLETED" : "STATUS",
+          title: list.length === 1 ? `${keyOf(list[0])} pasó a ${label} en ${project.name}` : `${list.length} tickets pasaron a ${label} en ${project.name}`,
+          body: `${actor.name}: ${listOf(list)}`,
+          url: urlOf(list),
+          workspaceId: project.workspaceId,
+        });
+      }
+    }
+  } catch (err) {
+    console.error("[tickets] no se pudo avisar del cambio en lote:", err);
+  }
 }
 
 // ---- Borrar ----
