@@ -4,6 +4,7 @@ import { apiUser } from "@/lib/session";
 import { errorResponse } from "@/lib/api";
 import { folderSizeAfter, newShortCode, slugify, titleFromFilename, uniqueSlug, validatePresentationFile } from "@/lib/presentations";
 import { presentationUrl } from "@/lib/presentationPreview";
+import { scheduleAutoPreview } from "@/lib/presRender";
 
 const MAX_FILES_PER_UPLOAD = 20;
 
@@ -36,6 +37,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const created = await prisma.$transaction(rows.map((row) => prisma.presFile.create({
       data: row, select: { id: true, slug: true, shortCode: true, title: true },
     })));
+    created.forEach((file, i) => scheduleAutoPreview(file.id, rows[i].data));
     const published = created.map((file) => ({ ...file, url: presentationUrl(process.env.PRESENTATIONS_HOST, folder.slug, file.slug, file.shortCode) }));
     return NextResponse.json({ ok: true, added: published.length, files: published }, { status: 201 });
   } catch (e) {
