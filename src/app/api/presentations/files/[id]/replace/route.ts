@@ -4,6 +4,7 @@ import { apiUser } from "@/lib/session";
 import { errorResponse } from "@/lib/api";
 import { folderSizeAfter, validatePresentationFile } from "@/lib/presentations";
 import { attachmentForPresentation, wantsAttachment } from "@/lib/presAttachment";
+import { scheduleAutoPreview } from "@/lib/presRender";
 
 // Reemplaza el contenido de una presentación (campo "file"). Conserva el enlace largo y el corto,
 // el nombre interno, las etiquetas y si está activa. Solo cambia los bytes.
@@ -41,6 +42,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const over = folderSizeAfter(others, bytes.byteLength);
     if (over) return NextResponse.json({ error: over }, { status: 400 });
     await prisma.presFile.update({ where: { id }, data: { data: Buffer.from(bytes), size: bytes.byteLength } });
+    scheduleAutoPreview(id, bytes);
     return NextResponse.json({ ok: true, size: bytes.byteLength });
   } catch (e) {
     return errorResponse(e);

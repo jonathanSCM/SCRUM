@@ -28,6 +28,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
+# Chromium para la captura automática de la vista previa de las presentaciones (sin conexión, solo lectura).
+RUN apk add --no-cache chromium nss freetype harfbuzz ttf-freefont
+ENV CHROMIUM_PATH=/usr/bin/chromium
+
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules

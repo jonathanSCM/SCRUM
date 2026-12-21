@@ -65,8 +65,9 @@ export const PRES_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "Cache-Control": "public, max-age=300",
+  // Solo lectura y sin conexión: el deck no puede pedir nada a internet (ni fetch, ni fuentes, ni imágenes externas).
   "Content-Security-Policy":
-    "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; media-src 'self' https: data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors *",
+    "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'self' data: blob:; style-src 'unsafe-inline' 'self' data:; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors *",
 };
 
 // Etiquetas: "Cliente, 2026 ,demo" -> ["cliente","2026","demo"]. Sin repetidas, máximo 10, cada una de hasta 30 caracteres.
