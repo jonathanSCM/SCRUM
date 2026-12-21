@@ -18,6 +18,9 @@ const RULES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: new RegExp(`^/api/resources/${ID}/file$`) },
   // Subir: adjuntar archivos a una tarea y agregar enlaces o archivos a un proyecto. Nunca borrar.
   { method: "POST", path: new RegExp(`^/api/issues/${ID}/attachments$`) },
+  { method: "POST", path: new RegExp(`^/api/issues/${ID}/uploads$`) },
+  { method: "PUT", path: new RegExp(`^/api/uploads/${ID}/chunks/\\d+$`) },
+  { method: "POST", path: new RegExp(`^/api/uploads/${ID}/complete$`) },
   { method: "POST", path: new RegExp(`^/api/projects/${ID}/resources$`) },
   { method: "GET", path: /^\/api\/presentations$/ },
   { method: "GET", path: /^\/api\/meetings$/ },

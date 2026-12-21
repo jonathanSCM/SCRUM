@@ -48,6 +48,9 @@ export const SPRINT_STATE_META: Record<SprintState, { label: string; color: stri
 export const STORY_POINT_OPTIONS = [1, 2, 3, 5, 8, 13, 21] as const;
 
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+// Límite para subidas por partes (conector MCP y API).
+export const MAX_CHUNKED_UPLOAD_BYTES = 50 * 1024 * 1024;
+export const UPLOAD_CHUNK_BYTES = 256 * 1024;
 
 export const DEFAULT_PROJECT_STATUSES = [
   { name: "Pendiente", color: "#6f6a88", order: 0 },
