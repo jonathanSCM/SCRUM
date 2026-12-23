@@ -883,6 +883,7 @@ model NotifPrefs {
   quietEnd      String  @default("07:00")
   tz            String  @default("America/La_Paz")
   muted         String  @default("[]") // categorías silenciadas: tickets | assignments | team | sprints
+  keepReadDays  Int     @default(30) // a los cuántos días se borran los avisos ya leídos
 
   userId String @unique
   user   User   @relation("NotifPrefsUser", fields: [userId], references: [id], onDelete: Cascade)

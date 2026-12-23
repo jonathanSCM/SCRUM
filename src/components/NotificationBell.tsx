@@ -73,8 +73,8 @@ export default function NotificationBell() {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(e) => {
-          // Ctrl/Cmd + clic y las pantallas chicas siguen yendo a la bandeja; ya estando en ella, la vista previa sobra.
-          if (e.ctrlKey || e.metaKey || e.shiftKey || pathname === "/notifications" || !window.matchMedia("(min-width: 640px)").matches) return;
+          // Ctrl/Cmd + clic y las pantallas chicas siguen yendo a la bandeja.
+          if (e.ctrlKey || e.metaKey || e.shiftKey || !window.matchMedia("(min-width: 640px)").matches) return;
           e.preventDefault();
           setOpen((v) => !v);
         }}

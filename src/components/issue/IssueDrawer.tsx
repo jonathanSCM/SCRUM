@@ -187,7 +187,8 @@ function DrawerBody({
     async function markSeen() {
       if (done || document.visibilityState !== "visible") return;
       done = true;
-      const res = await api<{ viewers: Viewer[] }>(`/api/issues/${issueId}/seen`, "POST");
+      const res = await api<{ viewers: Viewer[]; noticesRead: number }>(`/api/issues/${issueId}/seen`, "POST");
+      if (res.ok && res.data.noticesRead > 0) window.dispatchEvent(new Event("notifs-changed")); // la campana baja su número
       if (res.ok) setData((cur) => (cur && cur.issue.id === issueId ? { ...cur, viewers: res.data.viewers, viewsSince: cur.viewsSince ?? new Date().toISOString() } : cur));
     }
     void markSeen();

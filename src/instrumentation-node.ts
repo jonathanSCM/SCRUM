@@ -1,4 +1,4 @@
-import { flushNotifications } from "@/lib/notifications";
+import { flushNotifications, purgeOldNotices } from "@/lib/notifications";
 import { flushProjectFeeds } from "@/lib/notify";
 import { flushMeetingReminders } from "@/lib/meetings";
 import { topUpSeries } from "@/lib/meetingSeries";
@@ -17,6 +17,7 @@ if (process.env.DISABLE_NOTIF_TIMER !== "1" && !g.__notifTimer) {
       await flushMeetingReminders(now);
       await processPendingTranscriptions();
       if (now.getMinutes() === 0) {
+        await purgeOldNotices(now);
         await purgeOldAudio(now);
         await topUpSeries(now); // las reuniones recurrentes siguen creándose por adelantado
       }

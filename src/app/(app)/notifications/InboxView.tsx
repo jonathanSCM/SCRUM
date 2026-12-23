@@ -7,7 +7,7 @@ import { useNotices } from "@/components/notifications/useNotices";
 
 export default function InboxView() {
   const [onlyUnread, setOnlyUnread] = useState(false);
-  const { groups, unread, markRead, markAll, open } = useNotices({ limit: 100, onlyUnread });
+  const { groups, unread, markRead, markAll, discard, open } = useNotices({ limit: 100, onlyUnread });
 
   return (
     <div className="space-y-3">
@@ -23,7 +23,7 @@ export default function InboxView() {
         <EmptyState title="Sin avisos" hint="Cuando alguien te mencione, te asigne un ticket o haya novedades en tus proyectos, aparecerá aquí." />
       ) : (
         <div className="overflow-hidden rounded-lg border border-line bg-card">
-          <NoticeList groups={groups} onRead={(list) => void markRead(list)} onOpen={(n, seen) => void open(n, seen)} />
+          <NoticeList groups={groups} onRead={(list) => void markRead(list)} onDiscard={(list) => void discard(list)} onOpen={(n, seen) => void open(n, seen)} />
         </div>
       )}
     </div>

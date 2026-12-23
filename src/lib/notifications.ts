@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getBaseUrl } from "@/lib/baseUrl";
 import { sendPush } from "@/lib/push";
-import { ASSIGN_BATCH_MINUTES, CHAT_BATCH_KINDS, CHAT_BATCH_MINUTES, KIND_META, digestMessage, foldsIntoRecent, normalizePrefs, planDelivery, type NoticeKind, type Prefs } from "@/lib/scrum/notifPolicy";
+import { ASSIGN_BATCH_MINUTES, CHAT_BATCH_KINDS, CHAT_BATCH_MINUTES, DEFAULT_KEEP_READ_DAYS, KEEP_READ_OPTIONS, KEEP_UNREAD_DAYS, KIND_META, digestMessage, foldsIntoRecent, normalizePrefs, planDelivery, type NoticeKind, type Prefs } from "@/lib/scrum/notifPolicy";
 import type { NtfyPriority } from "@/lib/scrum/ntfyFormat";
 
 // Avisos a personas: todo queda en su bandeja; llega al navegador/teléfono al instante, en un resumen o no llega,
@@ -18,7 +18,7 @@ export async function loadPrefs(userIds: string[]): Promise<Map<string, Prefs>> 
     const r = rows.find((x) => x.userId === id);
     let muted: string[] = [];
     try { muted = r ? JSON.parse(r.muted) : []; } catch {}
-    out.set(id, normalizePrefs(r ? { digestMinutes: r.digestMinutes, quietEnabled: r.quietEnabled, quietStart: r.quietStart, quietEnd: r.quietEnd, tz: r.tz, muted } : null));
+    out.set(id, normalizePrefs(r ? { digestMinutes: r.digestMinutes, quietEnabled: r.quietEnabled, quietStart: r.quietStart, quietEnd: r.quietEnd, tz: r.tz, muted, keepReadDays: r.keepReadDays } : null));
   }
   return out;
 }
@@ -77,6 +77,8 @@ export async function flushNotifications(now: Date = new Date()): Promise<{ user
   let users = 0;
   let items = 0;
   try {
+    // Lo que la persona ya leyó en su bandeja no se le vuelve a avisar.
+    await prisma.notification.updateMany({ where: { deliveredAt: null, readAt: { not: null } }, data: { deliveredAt: now } });
     const due = await prisma.notification.findMany({ where: { deliveredAt: null, deliverAfter: { lte: now } }, select: { userId: true }, distinct: ["userId"], take: 500 });
     for (const { userId } of due) {
       const rows = await prisma.notification.findMany({ where: { userId, deliveredAt: null, deliverAfter: { lte: now } }, orderBy: { createdAt: "asc" } });
@@ -94,6 +96,23 @@ export async function flushNotifications(now: Date = new Date()): Promise<{ user
     console.error("[avisos] error al enviar resúmenes:", err);
   }
   return { users, items };
+}
+
+// Borra los avisos que ya cumplieron: los leídos, a los días que eligió cada persona; el resto, a los KEEP_UNREAD_DAYS.
+export async function purgeOldNotices(now: Date = new Date()): Promise<number> {
+  const before = (days: number) => new Date(now.getTime() - days * 86400_000);
+  let deleted = 0;
+  try {
+    const custom = await prisma.notifPrefs.findMany({ where: { keepReadDays: { in: KEEP_READ_OPTIONS.filter((d) => d !== DEFAULT_KEEP_READ_DAYS) } }, select: { userId: true, keepReadDays: true } });
+    for (const days of KEEP_READ_OPTIONS) {
+      const userId = days === DEFAULT_KEEP_READ_DAYS ? { notIn: custom.map((c) => c.userId) } : { in: custom.filter((c) => c.keepReadDays === days).map((c) => c.userId) };
+      deleted += (await prisma.notification.deleteMany({ where: { userId, readAt: { lt: before(days) } } })).count;
+    }
+    deleted += (await prisma.notification.deleteMany({ where: { createdAt: { lt: before(KEEP_UNREAD_DAYS) }, deliveredAt: { not: null } } })).count;
+  } catch (err) {
+    console.error("[avisos] error al borrar los antiguos:", err);
+  }
+  return deleted;
 }
 
 export const inboxUrl = () => `${getBaseUrl()}/notifications`;

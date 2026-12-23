@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { useToast } from "@/components/ui/Toaster";
-import { CATEGORY_LABEL, DIGEST_OPTIONS, type Prefs } from "@/lib/scrum/notifPolicy";
+import { CATEGORY_LABEL, DIGEST_OPTIONS, KEEP_READ_OPTIONS, KEEP_UNREAD_DAYS, type Prefs } from "@/lib/scrum/notifPolicy";
 
 const DIGEST_LABEL: Record<number, string> = { [-1]: "Todo al instante (sin resumen)", 0: "No avisar lo demás (solo en la bandeja)", 15: "Cada 15 minutos", 30: "Cada 30 minutos (recomendado)", 60: "Cada hora", 120: "Cada 2 horas" };
 
@@ -31,7 +31,7 @@ export default function NotifPrefsCard() {
       <div>
         <h3 className="font-display text-sm font-bold text-ink">Cuándo recibir los avisos</h3>
         <p className="text-xs text-ink-soft">
-          <b>Al instante:</b> menciones, mensajes directos, /urgente, /ayuda, /reunion, avisos del equipo, cuando te asignan un ticket o inicia un sprint. <b>En un resumen:</b> cambios y comentarios en tus tickets, tickets completados o nuevos y cambios del proyecto. Todo queda siempre en tu bandeja de Avisos.
+          <b>Al instante:</b> menciones, mensajes directos, /urgente, /ayuda, /reunion, avisos del equipo, cuando te asignan un ticket o inicia un sprint. <b>En un resumen:</b> cambios y comentarios en tus tickets, tickets completados o nuevos y cambios del proyecto. Todo queda en tu bandeja de Avisos.
         </p>
       </div>
       <div>
@@ -39,6 +39,13 @@ export default function NotifPrefsCard() {
         <select className="field" value={p.digestMinutes} onChange={(e) => save({ digestMinutes: Number(e.target.value) })}>
           {DIGEST_OPTIONS.map((m) => <option key={m} value={m}>{DIGEST_LABEL[m]}</option>)}
         </select>
+      </div>
+      <div>
+        <label className="mb-1 block text-xs font-semibold text-ink-soft" htmlFor="keep-read-days">Borrar los avisos leídos</label>
+        <select id="keep-read-days" className="field" value={p.keepReadDays} onChange={(e) => save({ keepReadDays: Number(e.target.value) })}>
+          {KEEP_READ_OPTIONS.map((d) => <option key={d} value={d}>A los {d} días</option>)}
+        </select>
+        <p className="mt-1 text-xs text-ink-faint">Se borran solos de tu bandeja. Los que no leíste se guardan {KEEP_UNREAD_DAYS} días.</p>
       </div>
       <div className="space-y-2">
         <label className="flex items-center gap-2 text-sm text-ink-soft">
