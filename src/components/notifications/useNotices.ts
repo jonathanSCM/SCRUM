@@ -8,7 +8,7 @@ import { groupNotices, internalPath, type InboxNotice, type NoticeGroup } from "
 
 const CHANGED = "notifs-changed"; // lo escuchan la campana, su panel y la bandeja
 
-// Avisos de la propia persona, ya agrupados, con las acciones de marcar como leídos y abrir.
+// Avisos de la propia persona, ya agrupados, con las acciones de marcar como leídos, descartar y abrir.
 export function useNotices({ limit, onlyUnread = false }: { limit: number; onlyUnread?: boolean }) {
   const router = useRouter();
   const toast = useToast();
@@ -52,6 +52,18 @@ export function useNotices({ limit, onlyUnread = false }: { limit: number; onlyU
   );
   const markAll = useCallback(() => mark({ all: true }), [mark]);
 
+  // Los quita de la bandeja de esta persona. Si el servidor no pudo, la lectura siguiente los trae de vuelta.
+  const discard = useCallback(
+    async (list: InboxNotice[]) => {
+      const ids = list.map((n) => n.id);
+      setItems((cur) => cur?.filter((n) => !ids.includes(n.id)) ?? cur);
+      const res = await api("/api/notifications", "DELETE", { ids });
+      if (!res.ok) toast.error(res.error);
+      window.dispatchEvent(new Event(CHANGED));
+    },
+    [toast]
+  );
+
   // Abre el destino de un aviso y marca como leídos los que se indiquen (al abrir un grupo, todos los de ese ticket o chat).
   const open = useCallback(
     async (n: InboxNotice, seen: InboxNotice[] = [n]) => {
@@ -65,5 +77,5 @@ export function useNotices({ limit, onlyUnread = false }: { limit: number; onlyU
   );
 
   const groups: NoticeGroup[] | null = useMemo(() => (items ? groupNotices(items) : null), [items]);
-  return { groups, unread, markRead, markAll, open };
+  return { groups, unread, markRead, markAll, discard, open };
 }

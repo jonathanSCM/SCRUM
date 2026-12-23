@@ -99,6 +99,13 @@ El panel interno ya no hace falta: se puede apagar en Coolify cuando quieras (no
 - **Visto por** en cada ticket y comentario. Se registra desde este despliegue: lo anterior aparece sin dato. Lo que lee un token IA no cuenta como visto.
 - Esquema: tabla nueva `TaskView` (`db push` sin tocar datos). Sin variables de entorno nuevas. Backup de PostgreSQL antes de desplegar.
 
+## Avisos: descartar, duración y ajustes de lectura (SCP-82)
+- Cada aviso se puede **descartar** (✕), solo o con todo su grupo. Se borra únicamente de la bandeja de quien lo descarta.
+- Los avisos **leídos se borran solos a los 30 días**; cada persona elige 7, 15, 30 o 60 en Ajustes > Notificaciones. Los no leídos se guardan 120 días. La limpieza corre cada hora en el propio servidor (antes solo con la tarea programada opcional), así que tras desplegar se borran los leídos de hace más de 30 días.
+- Lo que ya se leyó no vuelve a salir en el resumen, y abrir un ticket marca como leídos sus avisos.
+- La campana abre la vista previa también estando en Avisos.
+- Esquema: columna nueva `NotifPrefs.keepReadDays` con valor por defecto (`db push` sin tocar datos). Sin variables de entorno nuevas. Backup de PostgreSQL antes de desplegar.
+
 ## Reuniones, calendario y extensión de Meet
 
 - **Antes de desplegar:** respaldo de PostgreSQL. Se agregan tablas (`Meeting`, `MeetingAttendee`, `MeetingRecording`, `AudioPart`, `DraftIssue`, `ChatChannelMember`…) y columnas (`User.country`, `User.timezone`, `ApiToken.scope`, claves de OpenAI en `Workspace`).

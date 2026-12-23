@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupNotices, internalPath, noticeTarget, type InboxNotice } from "./notifGroups";
-import { DEFAULT_PREFS, EVERYTHING_INSTANT, normalizePrefs, planDelivery } from "./notifPolicy";
+import { DEFAULT_KEEP_READ_DAYS, DEFAULT_PREFS, EVERYTHING_INSTANT, KEEP_READ_OPTIONS, KEEP_UNREAD_DAYS, normalizePrefs, planDelivery } from "./notifPolicy";
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 21, 12, min)).toISOString();
 const notice = (p: Partial<InboxNotice>): InboxNotice => ({ id: "n", kind: "COMMENT", label: "Comentarios", title: "t", body: "", url: null, count: 1, priority: "default", createdAt: at(0), readAt: null, pending: false, ...p });
@@ -43,5 +43,17 @@ describe("recibir todo al instante (SCP-82)", () => {
     for (const k of ["COMMENT", "STATUS", "CREATED", "COMPLETED"] as const) expect(planDelivery(k, now, all, { recentAssigned: 0 }).tier, k).toBe("instant");
     expect(planDelivery("COMMENT", now, { ...all, muted: ["tickets"] }, { recentAssigned: 0 }).tier).toBe("silent");
     expect(planDelivery("COMMENT", now, { ...all, quietEnabled: true, quietStart: "00:00", quietEnd: "23:59" }, { recentAssigned: 0 })).toMatchObject({ tier: "pending", reason: "quiet" });
+  });
+});
+
+describe("cuánto se guardan los avisos leídos (SCP-82)", () => {
+  it("acepta las duraciones ofrecidas y, si llega otra cosa, usa la de siempre", () => {
+    for (const d of KEEP_READ_OPTIONS) expect(normalizePrefs({ keepReadDays: d }).keepReadDays).toBe(d);
+    for (const raro of [0, -1, 1, 9999, undefined, "7"]) expect(normalizePrefs({ keepReadDays: raro as never }).keepReadDays).toBe(DEFAULT_KEEP_READ_DAYS);
+    expect(normalizePrefs(null).keepReadDays).toBe(DEFAULT_KEEP_READ_DAYS);
+  });
+  it("la duración por defecto se puede elegir, y lo no leído dura más que cualquier opción", () => {
+    expect(KEEP_READ_OPTIONS).toContain(DEFAULT_KEEP_READ_DAYS);
+    expect(Math.max(...KEEP_READ_OPTIONS)).toBeLessThan(KEEP_UNREAD_DAYS);
   });
 });

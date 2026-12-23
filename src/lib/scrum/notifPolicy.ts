@@ -40,6 +40,11 @@ export const DIGEST_OPTIONS = [EVERYTHING_INSTANT, 15, 30, 60, 120, 0] as const;
 export const DEFAULT_DIGEST_MINUTES = 30;
 export const ASSIGN_BATCH_MINUTES = 2;
 
+// Cuánto se guardan los avisos en la bandeja: los leídos, los días que elija cada persona; los no leídos, un plazo fijo.
+export const KEEP_READ_OPTIONS = [7, 15, 30, 60];
+export const DEFAULT_KEEP_READ_DAYS = 30;
+export const KEEP_UNREAD_DAYS = 120;
+
 // Chat: varios mensajes seguidos de la misma persona (o en el mismo chat) dentro de esta ventana llegan como UN solo
 // aviso (el primero suena; los demás solo suben el contador de ese aviso en la bandeja).
 export const CHAT_BATCH_MINUTES = 2;
@@ -57,8 +62,8 @@ export function repeatLabel(kind: NoticeKind, count: number): string {
   return CHAT_BATCH_KINDS.includes(kind) ? `${count} mensajes` : `${count} veces`;
 }
 
-export type Prefs = { digestMinutes: number; quietEnabled: boolean; quietStart: string; quietEnd: string; tz: string; muted: string[] };
-export const DEFAULT_PREFS: Prefs = { digestMinutes: DEFAULT_DIGEST_MINUTES, quietEnabled: false, quietStart: "22:00", quietEnd: "07:00", tz: "America/La_Paz", muted: [] };
+export type Prefs = { digestMinutes: number; quietEnabled: boolean; quietStart: string; quietEnd: string; tz: string; muted: string[]; keepReadDays: number };
+export const DEFAULT_PREFS: Prefs = { digestMinutes: DEFAULT_DIGEST_MINUTES, quietEnabled: false, quietStart: "22:00", quietEnd: "07:00", tz: "America/La_Paz", muted: [], keepReadDays: DEFAULT_KEEP_READ_DAYS };
 
 export const isKind = (v: unknown): v is NoticeKind => typeof v === "string" && (KINDS as readonly string[]).includes(v);
 export const isTime = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -140,5 +145,6 @@ export function normalizePrefs(raw: Partial<Prefs> | null | undefined): Prefs {
     quietEnd: isTime(r.quietEnd) ? r.quietEnd : DEFAULT_PREFS.quietEnd,
     tz: typeof r.tz === "string" && r.tz.length < 60 ? r.tz : DEFAULT_PREFS.tz,
     muted: Array.isArray(r.muted) ? r.muted.filter((c): c is string => typeof c === "string" && ["tickets", "assignments", "team", "sprints"].includes(c)) : [],
+    keepReadDays: KEEP_READ_OPTIONS.includes(r.keepReadDays as number) ? (r.keepReadDays as number) : DEFAULT_KEEP_READ_DAYS,
   };
 }
