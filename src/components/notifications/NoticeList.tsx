@@ -9,6 +9,7 @@ import type { InboxNotice, NoticeGroup } from "@/lib/scrum/notifGroups";
 type Actions = {
   onOpen: (n: InboxNotice, seen?: InboxNotice[]) => void;
   onRead: (list: InboxNotice[]) => void;
+  onUnread: (n: InboxNotice) => void;
   onDiscard: (list: InboxNotice[]) => void;
 };
 
@@ -24,7 +25,7 @@ export default function NoticeList({ groups, ...actions }: { groups: NoticeGroup
 }
 
 // Plegado, sus botones valen para todo el grupo; desplegado, cada aviso tiene los suyos.
-function Group({ group: g, onOpen, onRead, onDiscard }: { group: NoticeGroup } & Actions) {
+function Group({ group: g, onOpen, onRead, onUnread, onDiscard }: { group: NoticeGroup } & Actions) {
   const [expanded, setExpanded] = useState(false);
   const [asking, setAsking] = useState(false); // descartar varios a la vez se confirma ahí mismo
   const latest = g.items[0];
@@ -50,7 +51,11 @@ function Group({ group: g, onOpen, onRead, onDiscard }: { group: NoticeGroup } &
           </>
         ) : (
           <>
-            {unread && <ReadButton text={whole && g.unread > 1 ? `Marcar los ${g.unread} como leídos` : "Marcar leído"} title={latest.title} onClick={() => onRead(isOpen ? [latest] : g.items)} />}
+            {unread ? (
+              <ReadButton text={whole && g.unread > 1 ? `Marcar los ${g.unread} como leídos` : "Marcar leído"} title={latest.title} onClick={() => onRead(isOpen ? [latest] : g.items)} />
+            ) : (
+              <UnreadButton title={latest.title} onClick={() => onUnread(latest)} />
+            )}
             {many && (
               <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={isOpen} className="py-1 text-left text-rust hover:underline">
                 {isOpen ? "Ocultar" : `Ver ${g.items.length - 1} ${g.items.length === 2 ? "aviso anterior" : "avisos anteriores"} de ${g.label}`}
@@ -64,7 +69,7 @@ function Group({ group: g, onOpen, onRead, onDiscard }: { group: NoticeGroup } &
           {g.items.slice(1).map((n) => (
             <li key={n.id} className="border-b border-line-strong pl-5 last:border-b-0">
               <Row notice={n} unread={!n.readAt} onOpen={() => onOpen(n)} onDiscard={() => onDiscard([n])} discardLabel="Descartar">
-                {!n.readAt && <ReadButton text="Marcar leído" title={n.title} onClick={() => onRead([n])} />}
+                {n.readAt ? <UnreadButton title={n.title} onClick={() => onUnread(n)} /> : <ReadButton text="Marcar leído" title={n.title} onClick={() => onRead([n])} />}
               </Row>
             </li>
           ))}
@@ -78,6 +83,15 @@ function ReadButton({ text, title, onClick }: { text: string; title: string; onC
   return (
     <button type="button" onClick={onClick} aria-label={`${text}: ${title}`} className="flex items-center gap-1 py-1 text-ink-soft hover:text-moss-ink hover:underline">
       <CheckIcon size={14} /> {text}
+    </button>
+  );
+}
+
+// En un grupo plegado y ya leído vuelve a no leído solo el más nuevo: basta para que el grupo quede pendiente.
+function UnreadButton({ title, onClick }: { title: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`Marcar no leído: ${title}`} className="flex items-center gap-1.5 py-1 font-normal text-ink-faint hover:text-rust hover:underline">
+      <span className="mx-[3px] h-2 w-2 rounded-full border border-current" aria-hidden /> Marcar no leído
     </button>
   );
 }
