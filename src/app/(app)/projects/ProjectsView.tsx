@@ -8,14 +8,16 @@ import { DndContext, DragOverlay, PointerSensor, closestCenter, pointerWithin, r
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { api } from "@/lib/client";
-import { cn, pct } from "@/lib/ui";
+import { cn, pct, timeAgo } from "@/lib/ui";
+import { PRIORITIES, PRIORITY_META, type Priority } from "@/lib/scrum/constants";
+import { DEFAULT_PROJECT_SORT, firstDir, parseProjectSort, priorityWeight, type ProjectSort, type ProjectSortKey as SortKey } from "@/lib/scrum/projectOrder";
 import { daysRemaining } from "@/lib/scrum/sprintLifecycle";
 import { suggestProjectKey } from "@/lib/scrum/issueKey";
 import Avatar from "@/components/ui/Avatar";
 import Modal from "@/components/ui/Modal";
 import ColorPicker from "@/components/ui/ColorPicker";
 import EmptyState from "@/components/ui/EmptyState";
-import { DragIcon, PlusIcon } from "@/components/ui/Icons";
+import { DragIcon, PlusIcon, PriorityIcon } from "@/components/ui/Icons";
 import { useDragScroll } from "@/lib/useDragScroll";
 import { ProgressBar } from "@/components/ui/Motion";
 import { useToast } from "@/components/ui/Toaster";
@@ -29,6 +31,8 @@ export type ProjectCardData = {
   color: string | null;
   lead: string | null;
   createdAt: string;
+  activityAt: string; // último cambio en el proyecto o en sus tickets
+  priority: Priority | null; // la más alta entre sus tickets sin terminar
   labels: string[];
   activeSprint: { name: string; endDate: string | null } | null;
   done: number;
@@ -288,18 +292,38 @@ function ProjectCard({ project, overlay }: { project: ProjectCardData; overlay?:
   );
 }
 
-type SortKey = "createdAt" | "key" | "name" | "status" | "lead" | "sprint" | "sprintEnd" | "progress";
+const SORT_STORAGE = "projects-sort";
 
 function dayOf(iso: string) {
   return iso.slice(0, 10);
 }
 
+// AAAA-MM-DD HH:MM en la hora de quien mira.
+function localStamp(iso: string) {
+  const d = new Date(iso), two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; statuses: Status[] }) {
   const byId = new Map(statuses.map((s) => [s.id, s]));
   const statusIndex = new Map(statuses.map((s, i) => [s.id, i]));
-  // Por defecto, lo más reciente arriba.
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "createdAt", dir: "desc" });
-  const EMPTY = { key: "", name: "", status: "", lead: "", sprint: "", progress: "", createdFrom: "", createdTo: "", endFrom: "", endTo: "" };
+  // Por defecto, arriba lo que tuvo actividad más reciente. El orden elegido se conserva al recargar la pestaña;
+  // una visita nueva vuelve a empezar por el predeterminado.
+  const [sort, setSortState] = useState<ProjectSort>(DEFAULT_PROJECT_SORT);
+  const [mounted, setMounted] = useState(false); // el servidor no conoce la zona horaria: la hora local se pone en el navegador
+  useEffect(() => {
+    setMounted(true);
+    try {
+      setSortState(parseProjectSort(sessionStorage.getItem(SORT_STORAGE)));
+    } catch {}
+  }, []);
+  function setSort(next: ProjectSort) {
+    setSortState(next);
+    try {
+      sessionStorage.setItem(SORT_STORAGE, `${next.key}:${next.dir}`);
+    } catch {}
+  }
+  const EMPTY = { activityFrom: "", activityTo: "", key: "", name: "", priority: "", status: "", lead: "", sprint: "", progress: "", createdFrom: "", createdTo: "", endFrom: "", endTo: "" };
   const [f, setF] = useState(EMPTY);
   const [showFilters, setShowFilters] = useState(false);
   const leads = useMemo(() => [...new Set(projects.map((p) => p.lead).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b)), [projects]);
@@ -311,6 +335,7 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
     const list = projects.filter((p) => {
       if (f.key && !has(p.key, f.key)) return false;
       if (f.name && !has(p.name, f.name)) return false;
+      if (f.priority && (f.priority === "__none" ? p.priority : p.priority !== f.priority)) return false;
       if (f.status && p.statusId !== f.status) return false;
       if (f.lead && (f.lead === "__none" ? p.lead : p.lead !== f.lead)) return false;
       if (f.sprint && (f.sprint === "__none" ? p.activeSprint : p.activeSprint?.name !== f.sprint)) return false;
@@ -318,6 +343,9 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
       if (f.progress === "going" && !(ratio(p) > 0 && ratio(p) < 1)) return false;
       if (f.progress === "done" && !(p.total > 0 && ratio(p) === 1)) return false;
       // Fechas en AAAA-MM-DD (día en UTC, igual que las guarda el servidor).
+      const updated = dayOf(localStamp(p.activityAt));
+      if (f.activityFrom && updated < f.activityFrom) return false;
+      if (f.activityTo && updated > f.activityTo) return false;
       const created = dayOf(p.createdAt);
       if (f.createdFrom && created < f.createdFrom) return false;
       if (f.createdTo && created > f.createdTo) return false;
@@ -329,7 +357,9 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
     });
     const val = (p: ProjectCardData): string | number => {
       switch (sort.key) {
+        case "activityAt": return p.activityAt;
         case "createdAt": return p.createdAt;
+        case "priority": return priorityWeight(p.priority);
         case "key": return p.key.toLowerCase();
         case "name": return p.name.toLowerCase();
         case "status": return statusIndex.get(p.statusId) ?? 999;
@@ -343,17 +373,17 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
     return [...list].sort((a, b) => {
       const x = val(a), y = val(b);
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es", { numeric: true });
-      return c * sign || b.createdAt.localeCompare(a.createdAt);
+      return c * sign || b.activityAt.localeCompare(a.activityAt) || b.createdAt.localeCompare(a.createdAt);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projects, f, sort]);
 
   function toggle(key: SortKey) {
-    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "createdAt" || key === "progress" ? "desc" : "asc" }));
+    setSort({ key, dir: sort.key === key ? (sort.dir === "asc" ? "desc" : "asc") : firstDir(key) });
   }
-  const Th = ({ k, label, right }: { k: SortKey; label: string; right?: boolean }) => (
+  const Th = ({ k, label, right, hint }: { k: SortKey; label: string; right?: boolean; hint?: string }) => (
     <th className={cn("px-3 py-2", right && "text-right")} aria-sort={sort.key === k ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={() => toggle(k)} className={cn("inline-flex items-center gap-1 uppercase tracking-wide hover:text-ink", sort.key === k && "text-ink")}>
+      <button type="button" title={hint} onClick={() => toggle(k)} className={cn("inline-flex items-center gap-1 text-left uppercase tracking-wide hover:text-ink", sort.key === k && "text-ink")}>
         {label}
         <span aria-hidden className="text-[0.65rem]">{sort.key === k ? (sort.dir === "asc" ? "▲" : "▼") : "↕"}</span>
       </button>
@@ -367,17 +397,19 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
         <button type="button" className="btn-ghost btn-sm" aria-pressed={showFilters} onClick={() => setShowFilters((v) => !v)}>
           Filtros{active ? " •" : ""}
         </button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setSort({ key: "createdAt", dir: "desc" })}>Más recientes primero</button>
+        <button type="button" className="btn-ghost btn-sm" title="Los que tuvieron actividad más reciente" onClick={() => setSort(DEFAULT_PROJECT_SORT)}>Más recientes primero</button>
         {active && <button type="button" className="btn-ghost btn-sm" onClick={() => setF(EMPTY)}>Limpiar filtros</button>}
         <span className="ml-auto">{rows.length} de {projects.length}</span>
       </div>
       <div className="overflow-x-auto border border-line bg-card rounded-lg">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="border-b border-line bg-card-2 text-xs text-ink-faint">
             <tr>
               <Th k="createdAt" label="Creado" />
               <Th k="key" label="Clave" />
               <Th k="name" label="Proyecto" />
+              <Th k="activityAt" label="Última actualización" hint="Último cambio en el proyecto o en sus tickets" />
+              <Th k="priority" label="Prioridad" hint="La más alta entre sus tickets sin terminar" />
               <Th k="status" label="Estado" />
               <Th k="lead" label="Encargado" />
               <Th k="sprint" label="Sprint" />
@@ -394,6 +426,19 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
                 </th>
                 <th className="px-3 py-1.5"><input className="field-sm w-20" placeholder="Clave" aria-label="Filtrar por clave" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} /></th>
                 <th className="px-3 py-1.5"><input className="field-sm w-full min-w-[8rem]" placeholder="Nombre" aria-label="Filtrar por proyecto" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></th>
+                <th className="px-3 py-1.5">
+                  <div className="flex flex-col gap-1">
+                    <input type="date" className="field-sm" aria-label="Actualizado desde" title="Actualizado desde" value={f.activityFrom} onChange={(e) => setF({ ...f, activityFrom: e.target.value })} />
+                    <input type="date" className="field-sm" aria-label="Actualizado hasta" title="Actualizado hasta" value={f.activityTo} onChange={(e) => setF({ ...f, activityTo: e.target.value })} />
+                  </div>
+                </th>
+                <th className="px-3 py-1.5">
+                  <select className="field-sm" aria-label="Filtrar por prioridad" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>
+                    <option value="">Todas</option>
+                    {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
+                    <option value="__none">Sin pendientes</option>
+                  </select>
+                </th>
                 <th className="px-3 py-1.5">
                   <select className="field-sm" aria-label="Filtrar por estado" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
                     <option value="">Todos</option>
@@ -437,6 +482,8 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-soft">{dayOf(p.createdAt)}</td>
                 <td className="px-3 py-2 font-mono text-xs text-moss-ink">{p.key}</td>
                 <td className="px-3 py-2 font-semibold">{p.color && <span aria-hidden className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: p.color }} />}<Link href={`/projects/${p.id}/board`} className="text-ink hover:underline">{p.name}</Link>{p.labels.map((l) => <span key={l} className="lozenge ml-2 text-ink-soft">{l}</span>)}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-soft"><time dateTime={p.activityAt} title={mounted ? timeAgo(p.activityAt) : undefined}>{mounted ? localStamp(p.activityAt) : dayOf(p.activityAt)}</time></td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-ink-soft">{p.priority ? <span className="inline-flex items-center gap-1.5"><PriorityIcon priority={p.priority} size={14} />{PRIORITY_META[p.priority].label}</span> : "—"}</td>
                 <td className="px-3 py-2"><span className="lozenge" style={{ color: `color-mix(in srgb, ${byId.get(p.statusId)?.color ?? "#6f6a88"} 55%, var(--ink))` }}>{byId.get(p.statusId)?.name}</span></td>
                 <td className="px-3 py-2 text-ink-soft">{p.lead ?? "—"}</td>
                 <td className="px-3 py-2 text-ink-soft">{p.activeSprint?.name ?? "—"}</td>
@@ -444,7 +491,7 @@ function ProjectTable({ projects, statuses }: { projects: ProjectCardData[]; sta
                 <td className="px-3 py-2 text-right font-mono text-xs">{p.done}/{p.total} · {pct(p.done, p.total)}%</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-ink-faint">Ningún proyecto coincide con los filtros.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-ink-faint">Ningún proyecto coincide con los filtros.</td></tr>}
           </tbody>
         </table>
       </div>

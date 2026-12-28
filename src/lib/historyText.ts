@@ -37,6 +37,7 @@ export const HISTORY_LABEL: Record<string, string> = {
   estado_proyecto: "Estado del proyecto",
   encargado_proyecto: "Encargado del proyecto",
   descripcion_proyecto: "Descripción del proyecto",
+  datos_proyecto: "Datos del proyecto",
   discord_webhook: "Webhook de Discord",
   telegram_config: "Telegram",
   sprint_briefing: "Informe del sprint (PDF)",

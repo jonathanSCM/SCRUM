@@ -72,6 +72,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (body.description !== undefined && body.description !== current.description) {
       await logHistory({ projectId: id, field: "descripcion_proyecto", newValue: "editada", actor: user });
     }
+    // Lo demás que se edita del proyecto, para que cuente como actividad (orden de la pantalla Proyectos).
+    const edited = ([["name", "nombre"], ["color", "color"], ["labels", "etiquetas"], ["deployUrl", "enlace"], ["stack", "stack"]] as const).filter(([k]) => updated[k] !== current[k]).map(([, label]) => label);
+    if (edited.length) await logHistory({ projectId: id, field: "datos_proyecto", newValue: edited.join(", "), actor: user });
 
     return NextResponse.json(updated);
   } catch (e) {
