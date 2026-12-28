@@ -104,6 +104,7 @@ El panel interno ya no hace falta: se puede apagar en Coolify cuando quieras (no
 - Los avisos **leídos se borran solos a los 30 días**; cada persona elige 7, 15, 30 o 60 en Ajustes > Notificaciones. Los no leídos se guardan 120 días. La limpieza corre cada hora en el propio servidor (antes solo con la tarea programada opcional), así que tras desplegar se borran los leídos de hace más de 30 días.
 - Lo que ya se leyó no vuelve a salir en el resumen, y abrir un ticket marca como leídos sus avisos.
 - La campana abre la vista previa también estando en Avisos.
+- Un aviso leído se puede volver a **marcar como no leído**: cuenta otra vez en la campana, sin enviarse de nuevo al teléfono.
 - Esquema: columna nueva `NotifPrefs.keepReadDays` con valor por defecto (`db push` sin tocar datos). Sin variables de entorno nuevas. Backup de PostgreSQL antes de desplegar.
 
 ## Reuniones, calendario y extensión de Meet
