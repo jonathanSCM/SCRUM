@@ -156,6 +156,13 @@ Para limpiarlos (una sola vez, desde la terminal del contenedor):
 - **Orden manual de proyectos:** en el tablero de Proyectos se ordenan arrastrando el cuadrito, o con ▲ ▼. El orden es el mismo para todo el equipo y se mantiene dentro de cada fase; los proyectos que nunca se ordenaron salen por nombre y uno nuevo va al final de su fase.
 - **Subtarea → ticket:** en un ticket, cada subtarea tiene «→ ticket». El ticket nuevo hereda texto, responsable, fecha límite, sprint, prioridad y épica/historia del origen, queda relacionado con él (la ficha dice «Viene de una subtarea de X») y la subtarea se marca sola cuando el ticket está Hecho.
 
+## Orden y última actualización en la tabla de Proyectos (SCP-88 y SCP-89)
+
+- La tabla muestra primero los proyectos con **actividad más reciente**, sin importar cuándo se crearon. La fecha sale del historial del proyecto (tickets, comentarios, adjuntos, sprints, notas y datos del proyecto); si no tiene historial, de su creación. Reordenar tarjetas no cuenta como actividad.
+- Columnas nuevas **Última actualización** (fecha y hora de quien mira) y **Prioridad**, con orden en los dos sentidos y filtro. La prioridad es la más alta entre los tickets sin terminar del proyecto.
+- El orden elegido se conserva al recargar la pestaña; una visita nueva empieza por el predeterminado. El tablero mantiene su orden manual.
+- Sin cambios en la base de datos.
+
 ## Presentaciones (subdominio aparte)
 
 - Esquema: tablas nuevas `PresFolder` y `PresFile` (`db push` sin tocar datos). Backup de PostgreSQL antes de desplegar.
