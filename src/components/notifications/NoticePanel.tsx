@@ -8,7 +8,7 @@ const SHOWN = 8; // grupos que se ven en la vista previa; el resto, en la bandej
 
 // Vista previa de los últimos avisos, debajo de la campana.
 export default function NoticePanel({ onClose }: { onClose: () => void }) {
-  const { groups, unread, markRead, markUnread, markAll, discard, open } = useNotices({ limit: 40 });
+  const { groups, unread, markRead, markUnread, markAll, markSeen, discard, open } = useNotices({ limit: 40 });
   return (
     <div role="dialog" aria-label="Últimos avisos" className="absolute right-0 top-full z-50 mt-3 flex max-h-[min(32rem,calc(100dvh-6rem))] w-[24rem] flex-col overflow-hidden rounded-lg border border-line bg-card shadow-[0_12px_32px_rgba(27,23,48,0.16)]">
       <div className="flex items-center gap-3 border-b border-line-strong px-4 py-2.5">
@@ -31,6 +31,7 @@ export default function NoticePanel({ onClose }: { onClose: () => void }) {
             onRead={(list) => void markRead(list)}
             onUnread={(n) => void markUnread(n)}
             onDiscard={(list) => void discard(list)}
+            onSeen={markSeen}
             onOpen={(n, seen) => {
               onClose();
               void open(n, seen);

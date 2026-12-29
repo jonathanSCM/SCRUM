@@ -1,4 +1,5 @@
 import type { NoticeKind } from "./notifPolicy";
+import type { SeenInfo } from "./noticeSeen";
 
 // Agrupa los avisos de la bandeja para mostrarlos juntos (código puro): los del mismo ticket y los del mismo chat.
 // No cambia nada de lo guardado: es solo la forma de mostrarlos. El destino sale del enlace de cada aviso.
@@ -15,6 +16,7 @@ export type InboxNotice = {
   createdAt: string;
   readAt: string | null;
   pending: boolean;
+  seen?: SeenInfo | null; // quiénes ya lo vieron; null en los que manda el sistema o son de antes de registrarlo
 };
 
 export type NoticeGroup = {

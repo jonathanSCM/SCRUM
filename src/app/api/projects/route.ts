@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       include: { status: true },
     });
     await logHistory({ projectId: project.id, field: "proyecto_creado", newValue: project.name, actor: user });
-    if (parsed.data.memberIds?.length) await setProjectMembers(project.id, user.workspaceId!, parsed.data.memberIds, user.name);
+    if (parsed.data.memberIds?.length) await setProjectMembers(project.id, user.workspaceId!, parsed.data.memberIds, user);
     return NextResponse.json(project, { status: 201 });
   } catch (e) {
     return errorResponse(e);

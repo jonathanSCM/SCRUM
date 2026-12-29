@@ -3,11 +3,12 @@ import { getBaseUrl } from "@/lib/baseUrl";
 import { sendPush } from "@/lib/push";
 import { ASSIGN_BATCH_MINUTES, CHAT_BATCH_KINDS, CHAT_BATCH_MINUTES, DEFAULT_KEEP_READ_DAYS, KEEP_READ_OPTIONS, KEEP_UNREAD_DAYS, KIND_META, digestMessage, foldsIntoRecent, normalizePrefs, planDelivery, type NoticeKind, type Prefs } from "@/lib/scrum/notifPolicy";
 import type { NtfyPriority } from "@/lib/scrum/ntfyFormat";
+import { recordSend, type NoticeFrom } from "@/lib/noticeSends";
 
 // Avisos a personas: todo queda en su bandeja; llega al navegador/teléfono al instante, en un resumen o no llega,
 // según el tipo de aviso y sus preferencias (ver notifPolicy.ts). NUNCA lanza.
 
-export type Notice = { kind: NoticeKind; title: string; body?: string; url?: string; priority?: NtfyPriority; groupKey?: string; workspaceId?: string | null; foldRecent?: boolean };
+export type Notice = { kind: NoticeKind; title: string; body?: string; url?: string; priority?: NtfyPriority; groupKey?: string; workspaceId?: string | null; foldRecent?: boolean; from?: NoticeFrom };
 
 const PRIORITY_NAME: Record<NtfyPriority, string> = { low: "low", default: "default", high: "high", urgent: "urgent" };
 
@@ -29,36 +30,40 @@ export async function notifyUsers(userIds: Array<string | null | undefined>, not
     if (ids.length === 0) return 0;
     const prefs = await loadPrefs(ids);
     const instant: string[] = [];
+    const copies: Array<{ userId: string; notificationId: string }> = []; // dónde quedó el aviso en la bandeja de cada persona
     for (const userId of ids) {
       const p = prefs.get(userId)!;
       const recentAssigned = notice.kind === "ASSIGNED" ? await prisma.notification.count({ where: { userId, kind: "ASSIGNED", createdAt: { gt: new Date(now.getTime() - ASSIGN_BATCH_MINUTES * 60_000) } } }) : 0;
       const plan = planDelivery(notice.kind, now, p, { recentAssigned });
       const base = { userId, kind: notice.kind, title: notice.title.slice(0, 200), body: (notice.body ?? "").slice(0, 600), url: notice.url ?? null, priority: PRIORITY_NAME[notice.priority ?? "default"], groupKey: notice.groupKey ?? null, workspaceId: notice.workspaceId ?? null };
+      let copy: { id: string };
       if (plan.tier === "silent") {
-        await prisma.notification.create({ data: { ...base, deliveredAt: now, pushed: false } });
+        copy = await prisma.notification.create({ data: { ...base, deliveredAt: now, pushed: false } });
       } else if (plan.tier === "instant") {
         // Varios mensajes de chat seguidos: se suman al aviso que ya sonó, sin volver a sonar.
         const recent = notice.foldRecent && notice.groupKey && CHAT_BATCH_KINDS.includes(notice.kind)
           ? await prisma.notification.findFirst({ where: { userId, kind: notice.kind, groupKey: notice.groupKey, deliveredAt: { gt: new Date(now.getTime() - CHAT_BATCH_MINUTES * 60_000) } }, orderBy: { deliveredAt: "desc" } })
           : null;
         if (recent && foldsIntoRecent(notice.kind, notice.groupKey, recent.deliveredAt, now)) {
-          await prisma.notification.update({ where: { id: recent.id }, data: { count: recent.count + 1, title: base.title, body: base.body, url: base.url, createdAt: now, readAt: null } });
+          copy = await prisma.notification.update({ where: { id: recent.id }, data: { count: recent.count + 1, title: base.title, body: base.body, url: base.url, createdAt: now, readAt: null } });
         } else {
-          await prisma.notification.create({ data: { ...base, deliveredAt: now, pushed: true } });
+          copy = await prisma.notification.create({ data: { ...base, deliveredAt: now, pushed: true } });
           instant.push(userId);
         }
       } else {
         // Se junta con un pendiente igual (mismo ticket y tipo) y comparte la ventana del primer pendiente.
         const same = notice.groupKey ? await prisma.notification.findFirst({ where: { userId, kind: notice.kind, groupKey: notice.groupKey, deliveredAt: null } }) : null;
         if (same) {
-          await prisma.notification.update({ where: { id: same.id }, data: { count: same.count + 1, title: base.title, body: base.body, createdAt: now, readAt: null } });
+          copy = await prisma.notification.update({ where: { id: same.id }, data: { count: same.count + 1, title: base.title, body: base.body, createdAt: now, readAt: null } });
         } else {
           const first = plan.reason === "quiet" ? null : await prisma.notification.findFirst({ where: { userId, deliveredAt: null, deliverAfter: { not: null } }, orderBy: { deliverAfter: "asc" }, select: { deliverAfter: true } });
           const deliverAfter = first?.deliverAfter && first.deliverAfter < plan.deliverAfter ? first.deliverAfter : plan.deliverAfter;
-          await prisma.notification.create({ data: { ...base, deliverAfter } });
+          copy = await prisma.notification.create({ data: { ...base, deliverAfter } });
         }
       }
+      copies.push({ userId, notificationId: copy.id });
     }
+    if (notice.from) await recordSend(notice.from, notice, copies, now);
     // Los instantáneos salen ya, cada uno con su propio aviso.
     if (instant.length) {
       const url = notice.url ? (/^https?:\/\//.test(notice.url) ? notice.url : notice.url) : "/notifications";
@@ -109,6 +114,7 @@ export async function purgeOldNotices(now: Date = new Date()): Promise<number> {
       deleted += (await prisma.notification.deleteMany({ where: { userId, readAt: { lt: before(days) } } })).count;
     }
     deleted += (await prisma.notification.deleteMany({ where: { createdAt: { lt: before(KEEP_UNREAD_DAYS) }, deliveredAt: { not: null } } })).count;
+    await prisma.noticeSend.deleteMany({ where: { createdAt: { lt: before(KEEP_UNREAD_DAYS) } } });
   } catch (err) {
     console.error("[avisos] error al borrar los antiguos:", err);
   }

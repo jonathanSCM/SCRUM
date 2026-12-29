@@ -174,7 +174,7 @@ export async function POST(req: Request) {
     // Todos estos avisos son instantáneos (no esperan el resumen): persona, general, urgente, ayuda y reunión.
     const noticeKind: NoticeKind = level === "urgente" ? "URGENT" : level === "ayuda" ? "HELP" : c.kind === "persona" ? "DIRECT" : "ANNOUNCE";
     const priority = level === "urgente" ? "urgent" : level === "ayuda" ? "high" : "default";
-    const notified = await notifyUsers(targets, { kind: noticeKind, title, body: text.slice(0, 160), url: chatUrl, priority, workspaceId });
+    const notified = await notifyUsers(targets, { kind: noticeKind, title, body: text.slice(0, 160), url: chatUrl, priority, workspaceId, from: { id: me.id, title: withTag(`Aviso a ${label}`) } });
     return NextResponse.json({ ok: true, summary: `Aviso a ${label}${notified ? ` · ${notified} ${notified === 1 ? "persona" : "personas"} (bandeja, navegador y teléfono)` : ""}${toSlack ? " · enviado a Slack" : ""}${postedIn ? ` · publicado en ${postedIn}` : ""}` });
   } catch (e) {
     return errorResponse(e);

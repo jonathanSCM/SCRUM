@@ -9,6 +9,7 @@ import { notifyProject } from "@/lib/notify";
 import { formatIssueKey } from "@/lib/scrum/issueKey";
 import { getBaseUrl } from "@/lib/baseUrl";
 import { notifyComment } from "@/lib/commentNotify";
+import { newSendId } from "@/lib/noticeSends";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await apiUser({ issue: (await params).id });
@@ -34,7 +35,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const key = formatIssueKey(issue.project.key, issue.number);
     // Primero las menciones con @ (instantáneas) y los involucrados; a quien ya se mencionó no se le repite el aviso de comentario.
-    const mentioned = new Set(await notifyComment({ taskId: id, body: parsed.data.body, author: { id: user.id, name: user.name } }));
+    const sendId = newSendId(); // para quien comenta es un solo aviso
+    const mentioned = new Set(await notifyComment({ taskId: id, body: parsed.data.body, author: { id: user.id, name: user.name }, sendId }));
     const forComment = [issue.assigneeUserId, issue.reporterId].map((u) => (u && u !== user.id && !mentioned.has(u) ? u : null));
     await notifyProject(issue.projectId, {
       title: `Comentario en ${key}`,
@@ -43,6 +45,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       excludeUserId: user.id,
       kind: "COMMENT",
       groupKey: `comment-${key}`,
+      sendId,
       mentionUserIds: forComment,
       url: `${getBaseUrl()}/projects/${issue.projectId}/board?issue=${key}`,
     });

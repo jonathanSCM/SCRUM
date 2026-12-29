@@ -5,6 +5,7 @@ import { apiUser } from "@/lib/session";
 import { errorResponse } from "@/lib/api";
 import { parseBody, readJson } from "@/lib/validation";
 import { KIND_META, isKind } from "@/lib/scrum/notifPolicy";
+import { markNoticesSeen, seenByNotice } from "@/lib/noticeSends";
 
 // Bandeja de avisos de la propia persona.
 export async function GET(req: Request) {
@@ -17,10 +18,12 @@ export async function GET(req: Request) {
       prisma.notification.findMany({ where: { userId: auth.user.id, ...(q.get("unread") === "1" ? { readAt: null } : {}) }, orderBy: { createdAt: "desc" }, take: limit }),
       prisma.notification.count({ where: { userId: auth.user.id, readAt: null } }),
     ]);
+    // La campana consulta cada minuto con limit=1 solo por el número: no necesita saber quién vio qué.
+    const seen = limit > 1 ? await seenByNotice(auth.user.id, rows.map((r) => r.id)) : null;
     return NextResponse.json(
       {
         unread,
-        items: rows.map((r) => ({ id: r.id, kind: r.kind, label: isKind(r.kind) ? KIND_META[r.kind].label : r.kind, title: r.title, body: r.body, url: r.url, count: r.count, priority: r.priority, createdAt: r.createdAt, readAt: r.readAt, pending: r.deliveredAt === null && r.readAt === null })),
+        items: rows.map((r) => ({ id: r.id, kind: r.kind, label: isKind(r.kind) ? KIND_META[r.kind].label : r.kind, title: r.title, body: r.body, url: r.url, count: r.count, priority: r.priority, createdAt: r.createdAt, readAt: r.readAt, seen: seen?.get(r.id) ?? null, pending: r.deliveredAt === null && r.readAt === null })),
       },
       { headers: { "Cache-Control": "no-store" } }
     );
@@ -36,6 +39,7 @@ export async function DELETE(req: Request) {
   const parsed = parseBody(z.object({ ids: z.array(z.string().min(1).max(40)).min(1).max(200) }), await readJson(req));
   if ("error" in parsed) return parsed.error;
   try {
+    await markNoticesSeen(auth.user.id, parsed.data.ids);
     const r = await prisma.notification.deleteMany({ where: { userId: auth.user.id, id: { in: parsed.data.ids } } });
     return NextResponse.json({ ok: true, deleted: r.count });
   } catch (e) {

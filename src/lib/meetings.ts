@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { notifyUsers } from "@/lib/notifications";
+import { newSendId } from "@/lib/noticeSends";
 import { membersOf } from "@/lib/workspace";
 import { ensureChannels } from "@/lib/chatChannels";
 import { describeRule } from "@/lib/scrum/recurrence";
@@ -109,7 +110,8 @@ export function whenLabel(startsAt: Date, tz: string): string {
 }
 
 // Avisa a las personas, cada una con la hora en SU zona (se agrupa por zona para no mandar un aviso por persona).
-export async function notifyMeeting(meeting: { id: string; title: string; startsAt: Date; workspaceId: string }, userIds: string[], opts: { heading: string; body?: string; priority?: "default" | "high" | "urgent"; kind?: "REUNION" | "URGENT" | "HELP" }) {
+export async function notifyMeeting(meeting: { id: string; title: string; startsAt: Date; workspaceId: string }, userIds: string[], opts: { heading: string; body?: string; priority?: "default" | "high" | "urgent"; kind?: "REUNION" | "URGENT" | "HELP"; senderId?: string }) {
+  const from = opts.senderId ? { id: opts.senderId, sendId: newSendId(), title: `${opts.heading}: ${meeting.title}`, body: opts.body ?? "" } : undefined;
   const zones = await zonesOf(userIds);
   const byZone = new Map<string, string[]>();
   for (const id of userIds) {
@@ -125,6 +127,7 @@ export async function notifyMeeting(meeting: { id: string; title: string; starts
       priority: opts.priority ?? "high",
       workspaceId: meeting.workspaceId,
       groupKey: `meeting-${meeting.id}-${opts.heading}`,
+      from,
     });
   }
 }
@@ -168,7 +171,7 @@ export async function announceMeeting(meeting: { id: string; title: string; star
   }
   if (input.notify !== false && !past) {
     const invitees = (await inviteesOf(meeting)).filter((id) => id !== input.creator.id);
-    await notifyMeeting(meeting, invitees, { heading: label ? "Nueva reunión recurrente" : "Nueva reunión", body: `agenda ${input.creator.name}${label ? ` · ${label}` : ""}`, priority: post?.level === "URGENTE" ? "urgent" : "high" });
+    await notifyMeeting(meeting, invitees, { heading: label ? "Nueva reunión recurrente" : "Nueva reunión", body: `agenda ${input.creator.name}${label ? ` · ${label}` : ""}`, senderId: input.creator.id, priority: post?.level === "URGENTE" ? "urgent" : "high" });
   }
 }
 

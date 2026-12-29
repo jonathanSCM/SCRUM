@@ -163,6 +163,13 @@ Para limpiarlos (una sola vez, desde la terminal del contenedor):
 - El orden elegido se conserva al recargar la pestaña; una visita nueva empieza por el predeterminado. El tablero mantiene su orden manual.
 - Sin cambios en la base de datos.
 
+## Avisos: quién los vio y pestaña Enviados
+- Cada aviso que llega a varias personas muestra los **redonditos** (foto o iniciales) de quienes ya lo vieron.
+- Avisos tiene dos pestañas: **Recibidos**, como siempre, y **Enviados**, con los avisos que salieron por algo que hizo la persona (crear, asignar, mover o comentar un ticket, sprints, reuniones, avisos del chat): quién lo vio, quién abrió la tarea y quién falta.
+- Cuenta como **visto** cuando el aviso sale en pantalla en la campana o en Avisos, o al abrir la tarea desde cualquier lado. No lo marca como leído. Ver la tarjeta en el tablero sin abrirla no cuenta, ni «Marcar todo como leído».
+- No se registran los mensajes directos y las menciones del chat, ni los recordatorios que manda el sistema. Los avisos de antes de este despliegue aparecen sin dato. Los envíos se borran a los 120 días.
+- Esquema: tablas nuevas `NoticeSend` y `NoticeReceipt` (`db push` sin tocar datos). Sin variables de entorno nuevas. Backup de PostgreSQL antes de desplegar.
+
 ## Presentaciones (subdominio aparte)
 
 - Esquema: tablas nuevas `PresFolder` y `PresFile` (`db push` sin tocar datos). Backup de PostgreSQL antes de desplegar.

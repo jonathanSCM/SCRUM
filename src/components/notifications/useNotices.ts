@@ -74,6 +74,23 @@ export function useNotices({ limit, onlyUnread = false }: { limit: number; onlyU
   );
 
   // Abre el destino de un aviso y marca como leídos los que se indiquen (al abrir un grupo, todos los de ese ticket o chat).
+  // Le salieron en pantalla: se anotan juntos los que aparecen a la vez. No los marca como leídos.
+  const toSee = useRef({ ids: new Set<string>(), timer: 0 });
+  const markSeen = useCallback(
+    (id: string) => {
+      const q = toSee.current;
+      q.ids.add(id);
+      window.clearTimeout(q.timer);
+      q.timer = window.setTimeout(async () => {
+        const ids = [...q.ids];
+        q.ids.clear();
+        const res = await api<{ marked: number }>("/api/notifications/seen", "POST", { ids });
+        if (res.ok && res.data.marked > 0) void load();
+      }, 250);
+    },
+    [load]
+  );
+
   const open = useCallback(
     async (n: InboxNotice, seen: InboxNotice[] = [n]) => {
       await markRead(seen);
@@ -86,5 +103,5 @@ export function useNotices({ limit, onlyUnread = false }: { limit: number; onlyU
   );
 
   const groups: NoticeGroup[] | null = useMemo(() => (items ? groupNotices(items) : null), [items]);
-  return { groups, unread, markRead, markUnread, markAll, discard, open };
+  return { groups, unread, markRead, markUnread, markAll, markSeen, discard, open };
 }
