@@ -30,7 +30,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     ]);
     const key = formatIssueKey(task.project.key, task.number);
     const toTell = added.filter((u) => u !== auth.user.id);
-    if (toTell.length) void notifyUsers(toTell, { kind: "INVOLVED_ADDED", title: `${auth.user.name} te sumó a ${key}`, body: task.title.slice(0, 120), url: `/projects/${task.projectId}/board?issue=${key}`, groupKey: `involved-${key}`, workspaceId: task.project.workspaceId });
+    if (toTell.length) void notifyUsers(toTell, { kind: "INVOLVED_ADDED", title: `${auth.user.name} te sumó a ${key}`, body: task.title.slice(0, 120), url: `/projects/${task.projectId}/board?issue=${key}`, groupKey: `involved-${key}`, workspaceId: task.project.workspaceId, from: { id: auth.user.id, title: `Personas sumadas a ${key}` } });
     return NextResponse.json({ involved: people.filter((p) => wanted.includes(p.id)).map(({ id: pid, name }) => ({ id: pid, name })) });
   } catch (e) {
     return errorResponse(e);

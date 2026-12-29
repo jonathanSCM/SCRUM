@@ -64,7 +64,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       const others = (await inviteesOf(cur)).filter((u) => u !== auth.user.id);
       if (d.canceled === true) {
         await cancelSeries(occ, scope);
-        await notifyMeeting(cur, others, { heading: "Reunión recurrente cancelada", body: `la canceló ${auth.user.name} · ${seriesLabel(series)}` });
+        await notifyMeeting(cur, others, { senderId: auth.user.id, heading: "Reunión recurrente cancelada", body: `la canceló ${auth.user.name} · ${seriesLabel(series)}` });
         return NextResponse.json(await loadMeeting(cur.workspaceId, id));
       }
       if (d.canceled === false) return NextResponse.json({ error: "Para reactivar una reunión recurrente, hazlo reunión por reunión" }, { status: 400 });
@@ -91,7 +91,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (!target) return NextResponse.json({ error: "La serie ya no tiene reuniones próximas" }, { status: 404 });
       const after = await loadMeeting(cur.workspaceId, target);
       if (after && (repeat || (newStart && newStart.getTime() !== cur.startsAt.getTime()))) {
-        await notifyMeeting({ id: target, title: after.title, startsAt: new Date(after.startsAt), workspaceId: cur.workspaceId }, others, { heading: "Reunión recurrente actualizada", body: `${auth.user.name} · ${after.series?.label ?? ""}` });
+        await notifyMeeting({ id: target, title: after.title, startsAt: new Date(after.startsAt), workspaceId: cur.workspaceId }, others, { senderId: auth.user.id, heading: "Reunión recurrente actualizada", body: `${auth.user.name} · ${after.series?.label ?? ""}` });
       }
       return NextResponse.json(after);
     }
@@ -134,11 +134,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (makeRule && tz) {
       const made = await makeRecurring(updated.id, makeRule, tz);
       const others = (await inviteesOf(updated)).filter((u) => u !== auth.user.id);
-      await notifyMeeting(updated, others, { heading: "Ahora es una reunión recurrente", body: `${auth.user.name} · ${seriesLabel(made)}` });
+      await notifyMeeting(updated, others, { senderId: auth.user.id, heading: "Ahora es una reunión recurrente", body: `${auth.user.name} · ${seriesLabel(made)}` });
     }
     const invitees = (await inviteesOf(updated)).filter((u) => u !== auth.user.id);
-    if (d.canceled === true && cur.status !== "CANCELED") await notifyMeeting(updated, invitees, { heading: "Reunión cancelada", body: `la canceló ${auth.user.name}` });
-    else if (timeChanged) await notifyMeeting(updated, invitees, { heading: "Reunión reprogramada", body: `la movió ${auth.user.name}` });
+    if (d.canceled === true && cur.status !== "CANCELED") await notifyMeeting(updated, invitees, { senderId: auth.user.id, heading: "Reunión cancelada", body: `la canceló ${auth.user.name}` });
+    else if (timeChanged) await notifyMeeting(updated, invitees, { senderId: auth.user.id, heading: "Reunión reprogramada", body: `la movió ${auth.user.name}` });
     return NextResponse.json(await loadMeeting(cur.workspaceId, id));
   } catch (e) {
     return errorResponse(e);

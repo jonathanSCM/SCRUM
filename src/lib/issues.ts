@@ -4,6 +4,7 @@ import { logHistory } from "@/lib/history";
 import { DISCORD_COLOR } from "@/lib/discord";
 import { notifyProject } from "@/lib/notify";
 import { notifyUsers } from "@/lib/notifications";
+import { newSendId } from "@/lib/noticeSends";
 import { getBaseUrl } from "@/lib/baseUrl";
 import { formatIssueKey, parseIssueKey } from "@/lib/scrum/issueKey";
 import { parseStringList } from "@/lib/scrum/ready";
@@ -160,6 +161,7 @@ export async function createIssue(projectId: string, input: CreateIssueInput, ac
   await logHistory({ projectId, taskId: created.id, taskTitle: created.title, field: "ticket_creado", newValue: key, actor });
 
   if (!options.silent) {
+    const sendId = newSendId(); // al encargado y a los demás les llega por separado, pero es un solo aviso
     await notifyProject(projectId, {
       title: `${key} creado en ${project.name}`,
       description: `**${actor.name}** creó ${ISSUE_TYPE_META[issueType as IssueType].label.toLowerCase()} «${created.title}»${
@@ -169,6 +171,7 @@ export async function createIssue(projectId: string, input: CreateIssueInput, ac
       excludeUserId: actor.id,
       kind: created.assigneeUserId ? "ASSIGNED" : "CREATED",
       groupKey: `created-${key}`,
+      sendId,
       mentionUserIds: [created.assigneeUserId],
       url: issueUrl(projectId, key),
     });
@@ -182,6 +185,7 @@ export async function createIssue(projectId: string, input: CreateIssueInput, ac
       url: issueUrl(projectId, key),
       groupKey: `created-${key}`,
       workspaceId: project.workspaceId,
+      from: { id: actor.id, sendId },
     });
   }
 
@@ -527,6 +531,7 @@ async function notifyBulk(projectId: string, changes: BulkChange[], actor: Actor
         body: `${actor.name}: ${listOf(assigned)}`,
         url: urlOf(assigned),
         workspaceId: project.workspaceId,
+        from: { id: actor.id, taskIds: assigned.map((t) => t.id), title: assigned.length === 1 ? undefined : `Asignaste ${assigned.length} tickets en ${project.name}` },
       });
     }
     if (moved.length) {
@@ -534,13 +539,18 @@ async function notifyBulk(projectId: string, changes: BulkChange[], actor: Actor
       for (const t of moved) for (const id of await movementAudience(t, project.leadUserId, actor.id)) byPerson.set(id, [...(byPerson.get(id) ?? []), t]);
       const status = moved[0].status as IssueStatus;
       const label = STATUS_META[status]?.label ?? status;
+      const sends = new Map<string, string>(); // quienes reciben la misma lista comparten el envío
       for (const [id, list] of byPerson) {
+        const same = list.map((t) => t.id).join(" ");
+        const sendId = sends.get(same) ?? newSendId();
+        sends.set(same, sendId);
         await notifyUsers([id], {
           kind: status === "DONE" ? "COMPLETED" : "STATUS",
           title: list.length === 1 ? `${keyOf(list[0])} pasó a ${label} en ${project.name}` : `${list.length} tickets pasaron a ${label} en ${project.name}`,
           body: `${actor.name}: ${listOf(list)}`,
           url: urlOf(list),
           workspaceId: project.workspaceId,
+          from: { id: actor.id, sendId, taskIds: list.map((t) => t.id) },
         });
       }
     }

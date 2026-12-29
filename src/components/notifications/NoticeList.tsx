@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn, timeAgo } from "@/lib/ui";
 import { CheckIcon, XIcon } from "@/components/ui/Icons";
 import { repeatLabel, type NoticeKind } from "@/lib/scrum/notifPolicy";
 import type { InboxNotice, NoticeGroup } from "@/lib/scrum/notifGroups";
+import SeenPeople from "./SeenPeople";
 
 type Actions = {
   onOpen: (n: InboxNotice, seen?: InboxNotice[]) => void;
   onRead: (list: InboxNotice[]) => void;
   onUnread: (n: InboxNotice) => void;
   onDiscard: (list: InboxNotice[]) => void;
+  onSeen: (id: string) => void; // el aviso apareció en pantalla
 };
 
 // Lista de avisos: los del mismo ticket o chat van juntos y se despliegan. La usan la bandeja y el panel de la campana.
@@ -25,7 +27,7 @@ export default function NoticeList({ groups, ...actions }: { groups: NoticeGroup
 }
 
 // Plegado, sus botones valen para todo el grupo; desplegado, cada aviso tiene los suyos.
-function Group({ group: g, onOpen, onRead, onUnread, onDiscard }: { group: NoticeGroup } & Actions) {
+function Group({ group: g, onOpen, onRead, onUnread, onDiscard, onSeen }: { group: NoticeGroup } & Actions) {
   const [expanded, setExpanded] = useState(false);
   const [asking, setAsking] = useState(false); // descartar varios a la vez se confirma ahí mismo
   const latest = g.items[0];
@@ -39,6 +41,7 @@ function Group({ group: g, onOpen, onRead, onUnread, onDiscard }: { group: Notic
       <Row
         notice={latest}
         unread={unread}
+        onSeen={onSeen}
         onOpen={() => onOpen(latest, g.items)}
         onDiscard={() => (whole ? setAsking(true) : onDiscard([latest]))}
         discardLabel={whole ? `Descartar los ${g.items.length} avisos de ${g.label}` : "Descartar"}
@@ -68,7 +71,7 @@ function Group({ group: g, onOpen, onRead, onUnread, onDiscard }: { group: Notic
         <ul className="border-t border-line-strong bg-paper-deep">
           {g.items.slice(1).map((n) => (
             <li key={n.id} className="border-b border-line-strong pl-5 last:border-b-0">
-              <Row notice={n} unread={!n.readAt} onOpen={() => onOpen(n)} onDiscard={() => onDiscard([n])} discardLabel="Descartar">
+              <Row notice={n} unread={!n.readAt} onSeen={onSeen} onOpen={() => onOpen(n)} onDiscard={() => onDiscard([n])} discardLabel="Descartar">
                 {n.readAt ? <UnreadButton title={n.title} onClick={() => onUnread(n)} /> : <ReadButton text="Marcar leído" title={n.title} onClick={() => onRead([n])} />}
               </Row>
             </li>
@@ -97,9 +100,26 @@ function UnreadButton({ title, onClick }: { title: string; onClick: () => void }
 }
 
 // Un aviso: el texto abre su destino; la ✕ lo descarta; abajo van las demás acciones (children).
-function Row({ notice: n, unread, onOpen, onDiscard, discardLabel, children }: { notice: InboxNotice; unread: boolean; onOpen: () => void; onDiscard: () => void; discardLabel: string; children?: React.ReactNode }) {
+function Row({ notice: n, unread, onSeen, onOpen, onDiscard, discardLabel, children }: { notice: InboxNotice; unread: boolean; onSeen: (id: string) => void; onOpen: () => void; onDiscard: () => void; discardLabel: string; children?: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const toSee = !!n.seen && !n.seen.mine;
+  // Cuenta como visto cuando la fila aparece de verdad en pantalla, no por estar más abajo en la lista.
+  useEffect(() => {
+    if (!toSee || !box.current) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        onSeen(n.id);
+      },
+      { threshold: 0.6 }
+    );
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, [toSee, n.id, onSeen]);
+
   return (
-    <div className={cn("hover:bg-card-2", unread && "bg-chip-tint/40")}>
+    <div ref={box} className={cn("hover:bg-card-2", unread && "bg-chip-tint/40")}>
       <div className="flex items-start">
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-3 pb-1 pl-4 pt-3 text-left">
           <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", !unread ? "bg-transparent" : n.priority === "urgent" ? "bg-danger" : "bg-rust")} aria-hidden />
@@ -120,6 +140,11 @@ function Row({ notice: n, unread, onOpen, onDiscard, discardLabel, children }: {
           <XIcon size={14} />
         </button>
       </div>
+      {n.seen && n.seen.total > 1 && (
+        <div className="pb-1 pl-9 pr-4">
+          <SeenPeople people={n.seen.people} total={n.seen.total} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 pb-2 pl-9 pr-4 text-xs font-semibold">{children}</div>
     </div>
   );

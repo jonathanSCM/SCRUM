@@ -62,6 +62,8 @@ model User {
   fileCardsCreated    FileCard[]        @relation("FileCardCreator")
   ntfyChannel         NtfyChannel?      @relation("NtfyChannelUser")
   notifications       Notification[]    @relation("NotificationUser")
+  noticesSent         NoticeSend[]      @relation("NoticeSendSender")
+  noticeReceipts      NoticeReceipt[]   @relation("NoticeReceiptUser")
   notifPrefs          NotifPrefs?       @relation("NotifPrefsUser")
   chatReads           ChatRead[]        @relation("ChatReadUser")
   chatChannelMembers  ChatChannelMember[] @relation("ChatChannelMemberUser")
@@ -872,6 +874,42 @@ model Notification {
 
   @@index([userId, createdAt])
   @@index([deliveredAt, deliverAfter])
+}
+
+// Un aviso que salió por algo que hizo una persona. Reúne a todos los que lo recibieron, para que quien lo provocó sepa
+// quién ya lo vio (Avisos > Enviados). Los recordatorios del sistema no se registran aquí.
+model NoticeSend {
+  id          String   @id @default(cuid())
+  title       String
+  body        String   @default("")
+  url         String?
+  taskIds     String   @default("") // ids de los tickets de un aviso en lote, separados por espacios
+  createdAt   DateTime @default(now())
+  workspaceId String?
+
+  senderId String
+  sender   User            @relation("NoticeSendSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receipts NoticeReceipt[]
+
+  @@index([senderId, createdAt])
+  @@index([createdAt])
+}
+
+// Cuándo vio el aviso cada persona (campana, bandeja o la propia tarea) y cuándo abrió la tarea.
+model NoticeReceipt {
+  id             String    @id @default(cuid())
+  notificationId String? // su copia en la bandeja; sin relación, porque la persona puede descartarla
+  seenAt         DateTime?
+  openedAt       DateTime?
+
+  sendId String
+  send   NoticeSend @relation(fields: [sendId], references: [id], onDelete: Cascade)
+  userId String
+  user   User       @relation("NoticeReceiptUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sendId, userId])
+  @@index([notificationId])
+  @@index([userId, seenAt])
 }
 
 // Preferencias de avisos de cada persona.

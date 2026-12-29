@@ -16,6 +16,8 @@ export type ProjectNotification = Omit<DiscordMessage, "mentionUserId"> & {
   // Tipo de aviso (define si llega al instante o en un resumen) y clave para juntar los repetidos.
   kind?: NoticeKind;
   groupKey?: string;
+  // Para juntar en Enviados varios avisos de una misma acción (ver noticeSends.ts).
+  sendId?: string;
 };
 
 type Channels = { discordWebhookUrl: string | null; telegramBotToken: string | null; telegramChatId: string | null; slackWebhookUrl: string | null };
@@ -67,7 +69,7 @@ export async function notifyProject(projectId: string, message: ProjectNotificat
     const targets = recipients.filter((id) => id !== message.excludeUserId);
     if (targets.length) {
       const p = buildPushPayload(message, `/projects/${projectId}/board`);
-      await notifyUsers(targets, { kind, title: p.title, body: p.body, url: p.url, groupKey: message.groupKey, workspaceId: project.workspaceId });
+      await notifyUsers(targets, { kind, title: p.title, body: p.body, url: p.url, groupKey: message.groupKey, workspaceId: project.workspaceId, from: message.excludeUserId ? { id: message.excludeUserId, sendId: message.sendId } : undefined });
     }
   } catch (err) {
     console.error("[notify] no se pudo preparar la notificación:", err);

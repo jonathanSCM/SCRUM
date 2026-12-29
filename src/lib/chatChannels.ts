@@ -135,5 +135,6 @@ export async function markChannelRead(workspaceId: string, userId: string, chann
   // Los avisos antiguos de "General" apuntaban a /chat sin canal.
   const urls = [{ url: { contains: `canal=${channelId}` } }, ...(ch.kind === "GENERAL" ? [{ url: "/chat" }] : [])];
   const cleared = await prisma.notification.updateMany({ where: { userId, workspaceId, readAt: null, OR: urls }, data: { readAt: now } });
+  await prisma.noticeReceipt.updateMany({ where: { userId, seenAt: null, send: { workspaceId, OR: urls } }, data: { seenAt: now } });
   return cleared.count;
 }

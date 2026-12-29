@@ -17,7 +17,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const project = await prisma.project.findUnique({ where: { id }, select: { workspaceId: true } });
     if (!project?.workspaceId) return notFound("Proyecto no encontrado");
-    const res = await setProjectMembers(id, project.workspaceId, parsed.data.userIds, auth.user.name);
+    const res = await setProjectMembers(id, project.workspaceId, parsed.data.userIds, auth.user);
     if (res.added.length) await logHistory({ projectId: id, field: "miembros_proyecto", newValue: `${res.members.length} personas`, actor: auth.user });
     return NextResponse.json(res);
   } catch (e) {
